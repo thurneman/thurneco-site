@@ -2282,6 +2282,9 @@ const fixSelected=()=>{if(selected&&roles.size&&!inBiz(roles.get(selected)))sele
 let deepLinkHandled="";
 function parseDeepLink(){const m=/^#(cand|role|match)=([A-Za-z0-9_\-]{1,160})$/.exec(location.hash||"");return m?{kind:m[1],id:m[2]}:null;}
 function applyDeepLink(){
+  const hm=/^#annonser(?:=([A-Za-z0-9_\-]{1,160}))?$/.exec(location.hash||"");
+  if(hm){const key="annonser="+(hm[1]||"");if(deepLinkHandled===key)return;deepLinkHandled=key;
+    hsListaOppna().then(()=>{if(!hm[1])return;const rad=[...document.querySelectorAll("[data-hsl-id]")].find(x=>x.dataset.hslId===hm[1]);if(rad){rad.scrollIntoView({block:"start"});rad.style.outline="2px solid currentColor";}});return;}
   const d=parseDeepLink();if(!d)return;
   const key=d.kind+"="+d.id;
   if(d.kind==="match"){if(deepLinkHandled===key)return;deepLinkHandled=key;if(matches.has(d.id))openMatchInProcess(d.id);else toast("Matchningen finns inte i ATS:et.");return;}

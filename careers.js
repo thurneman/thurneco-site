@@ -18,7 +18,7 @@ function jobBody(job){return `<p class="job-meta">${escapeHtml([job.type==='cons
 const SV_MAN_KORT=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
 function sortDate(job){if(job.sistaDag)return job.sistaDag;const m=String(job.deadline||'').toLowerCase().match(/(\d{1,2})\s+([a-zåäö]{3})[a-zåäö]*\s+(\d{4})/);if(m){const mo=SV_MAN_KORT.indexOf(m[2]);if(mo>=0)return `${m[3]}-${String(mo+1).padStart(2,'0')}-${m[1].padStart(2,'0')}`;}return '9999-12-31';}
 const byAdded=(a,b)=>String(b.publishedAt||'').localeCompare(String(a.publishedAt||''))||sortDate(a).localeCompare(sortDate(b))||String(a.title).localeCompare(String(b.title),'sv');
-const CATEGORIES=['IT & data','Teknik & industri','Projektledning & verksamhet','HR & administration','Vård'];
+const CATEGORIES=['IT & data','Teknik & industri','Projektledning & verksamhet','HR & administration','Vård','Övrigt'];
 const initialParams=new URLSearchParams(location.search);
 let jobs=[],selectedType=initialParams.get('typ')==='konsult'?'consulting':'recruitment',selectedCategory=CATEGORIES.includes(initialParams.get('kategori'))?initialParams.get('kategori'):'';
 const localHref=path=>window.THURNE_PREVIEW?'#'+path:path;
