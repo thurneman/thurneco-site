@@ -112,24 +112,28 @@ a{color:var(--link)}
     const rows=r.data||[];
     if(!rows.length){const k=kvitto; kvitto=""; visa("tom","Inget väntar på ditt OK.",(k?esc(k)+" ":"")+"Senast kontrollerat kl "+klockslag()+".");return;}
     const uniq=k=>[...new Set(rows.map(x=>x[k]).filter(Boolean))];
-    const [ro,ca,ma]=await Promise.all([
+    const [ro,ca,ma,st]=await Promise.all([
       sb.from("roles").select("id,ref,title,location").in("id",uniq("role_id")),
       sb.from("candidates").select("id,recruiter_url,linkedin").in("id",uniq("cand_id")),
-      sb.from("matches").select("id,score").in("id",uniq("match_id"))]);
+      sb.from("matches").select("id,score").in("id",uniq("match_id")),
+      sb.rpc("ok_uppdragslage",{p_roles:uniq("role_id")})]);
     const R=new Map((ro.data||[]).map(x=>[x.id,x])), K=new Map((ca.data||[]).map(x=>[x.id,x])), M=new Map((ma.data||[]).map(x=>[x.id,x]));
+    // Stängt uppdrag eller passerad sista svarsdag: raden går bara att avvisa. Databasen stoppar den ändå om den skulle släppas.
+    const S=new Map((st&&!st.error&&st.data||[]).filter(x=>x.stangt).map(x=>[x.role_id,x.skal||"Uppdraget är stängt."]));
+    const nStangda=rows.filter(x=>S.has(x.role_id)).length;
     const forbock=rows.length<=GRANS;   // få: allt förbockat, ett klick. Många: inget förbockat, så att en hel hög inte släpps av misstag.
     lage="lista"; document.documentElement.dataset.lage=lage;
     statusEl.textContent=rows.length+" önskemål väntar på ditt OK.";
-    lead.textContent=forbock?"Ett klick släpper alla. Bocka ur dem du vill vänta med.":"Det är många, så inget är förbockat. Bocka i dem du vill släppa eller tryck Markera alla.";
+    lead.textContent=(forbock?"Ett klick släpper alla. Bocka ur dem du vill vänta med.":"Det är många, så inget är förbockat. Bocka i dem du vill släppa eller tryck Markera alla.")+(nStangda?" "+(nStangda===1?"1 gäller ett uppdrag som är stängt och kan bara avvisas.":nStangda+" gäller uppdrag som är stängda och kan bara avvisas."):"");
     $("alla").hidden=forbock;
     const groups=new Map(); rows.forEach(x=>{if(!groups.has(x.role_id))groups.set(x.role_id,[]);groups.get(x.role_id).push(x);});
     list.innerHTML=[...groups.entries()].map(([id,xs])=>{
-      const ro=R.get(id)||{};
-      return "<section><h2>"+esc(((ro.ref||"")+" "+(ro.title||id)).trim())+(ro.location?", "+esc(ro.location):"")+"</h2>"+xs.map(x=>{
+      const ro=R.get(id)||{}, stangt=S.get(id)||"";
+      return "<section><h2>"+esc(((ro.ref||"")+" "+(ro.title||id)).trim())+(ro.location?", "+esc(ro.location):"")+(stangt?" · Stängt":"")+"</h2>"+xs.map(x=>{
         const c=K.get(x.cand_id)||{}, m=M.get(x.match_id)||{}, url=c.recruiter_url||c.linkedin||"";
         const t=new Date(x.created_at).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
         const namn=esc(x.cand_name||x.cand_id);
-        return '<label class="row"><input type="checkbox" data-id="'+esc(x.id)+'"'+(forbock?" checked":"")+'><span class="who">'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+namn+"</a>":namn)+(m.score!=null?' <span class="score">'+esc(Math.round(m.score))+"</span>":"")+'</span><span class="why">'+esc(x.fel||"")+(x.instruktion?"<br>Medskick: "+esc(x.instruktion):"")+'</span><span class="when">'+esc(x.bestallare_namn||"")+", "+esc(t)+"</span></label>";
+        return '<label class="row"><input type="checkbox" data-id="'+esc(x.id)+'"'+(stangt?' data-stangt="1"':(forbock?" checked":""))+'><span class="who">'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+namn+"</a>":namn)+(m.score!=null?' <span class="score">'+esc(Math.round(m.score))+"</span>":"")+'</span><span class="why">'+(stangt?esc(stangt)+" Kan bara avvisas.<br>":"")+esc(x.fel||"")+(x.instruktion?"<br>Medskick: "+esc(x.instruktion):"")+'</span><span class="when">'+esc(x.bestallare_namn||"")+", "+esc(t)+"</span></label>";
       }).join("")+"</section>";
     }).join("");
     bar.hidden=false; upd();
@@ -137,23 +141,25 @@ a{color:var(--link)}
   }
   function upd(){
     const all=list.querySelectorAll("input[type=checkbox]").length, sel=list.querySelectorAll("input[type=checkbox]:checked").length;
-    $("ok").textContent=!sel?"Välj vilka du vill släppa":sel===all?"OK:a alla "+all:"OK:a "+sel+" valda";
+    const allOk=list.querySelectorAll("input[type=checkbox]:not([data-stangt])").length, selOk=list.querySelectorAll("input[type=checkbox]:checked:not([data-stangt])").length;
+    $("ok").textContent=!sel?"Välj vilka du vill släppa":!selOk?"Stängt uppdrag, kan bara avvisas":selOk===allOk?"OK:a alla "+allOk:"OK:a "+selOk+" valda";
     $("alla").textContent=sel===all?"Avmarkera alla":"Markera alla";
-    $("ok").disabled=$("nej").disabled=!sel;
+    $("ok").disabled=!selOk; $("nej").disabled=!sel;
   }
   list.addEventListener("change",upd);
   $("alla").addEventListener("click",()=>{const bs=[...list.querySelectorAll("input[type=checkbox]")], on=bs.some(b=>!b.checked); bs.forEach(b=>{b.checked=on;}); upd();});
   async function act(ok){
     if(lage!=="lista")return;
-    const ids=[...list.querySelectorAll("input[type=checkbox]:checked")].map(i=>Number(i.dataset.id)).filter(n=>Number.isFinite(n));
+    const ids=[...list.querySelectorAll("input[type=checkbox]:checked"+(ok?":not([data-stangt])":""))].map(i=>Number(i.dataset.id)).filter(n=>Number.isFinite(n));
     if(!ids.length){msg.textContent="Inget valt.";return;}
     $("ok").disabled=$("nej").disabled=true; msg.textContent="Sparar.";
     const now=new Date().toISOString();
     const patch=ok?{status:"bestalld",krav_godkannande:false,fel:"",status_at:now,status_av:email}:{status:"avvisad",fel:"Inte godkänd av Filip",status_at:now,status_av:email};
-    const r=await sb.from("kontaktbestallningar").update(patch).in("id",ids).eq("status","vantar-godkannande").select("id");
+    const r=await sb.from("kontaktbestallningar").update(patch).in("id",ids).eq("status","vantar-godkannande").select("id,status,fel");
     if(r.error){upd();msg.textContent="Det gick inte: "+r.error.message;return;}
-    const n=(r.data||[]).length;
-    kvitto=ok?(n===1?"1 släppt.":n+" släppta.")+" Utkasten skrivs vid nästa körning.":(n===1?"1 avvisad.":n+" avvisade.");
+    // Databasen har sista ordet: en rad som spärren stoppade kommer tillbaka som avvisad med skälet.
+    const d=r.data||[], n=ok?d.filter(x=>(x.status||"bestalld")==="bestalld").length:d.length, stopp=ok?d.filter(x=>x.status&&x.status!=="bestalld"):[];
+    kvitto=ok?(n===1?"1 släppt.":n+" släppta.")+(n?" Utkasten skrivs vid nästa körning.":"")+(stopp.length?" "+(stopp.length===1?"1 stoppades":stopp.length+" stoppades")+" och skickas inte: "+(stopp[0].fel||"stoppad av spärren"):""):(n===1?"1 avvisad.":n+" avvisade.");
     await load();
   }
   $("ok").addEventListener("click",()=>act(true));
