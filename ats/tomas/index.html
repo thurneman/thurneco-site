@@ -691,7 +691,7 @@ function orderStatus(o,m){
   if(o.status==="vantar-text")return{t:"Väntar på att uppdragets InMail-text skrivs",k:"warn"};
   if(o.status==="utkast")return{t:"Utkast klart, väntar på godkännande",k:"warn"};
   if(o.status==="vantar-godkannande"||o.status==="vantar_godkannande"||(o.status==="bestalld"&&o.kravGodkannande!==false))return{t:"Beställd, väntar på godkännande",k:"warn"};
-  if(o.status==="bestalld"||o.status==="godkand")return{t:"InMail beställt, skickas vid nästa körning",k:"warn"};
+  if(o.status==="bestalld"||o.status==="godkand")return{t:"I kö, skickas vid nästa körning (minut 05, kl 07 till 21)",k:"warn"};
   return{t:"Status: "+(o.status||"okänd"),k:""};
 }
 const roleContacts=(c,m)=>(c.kontakter||[]).filter(k=>k&&k.roleId===m.roleId);
@@ -3065,7 +3065,7 @@ function openOrder(list){
   list=list.filter(Boolean);if(!list.length)return;
   const r=roles.get(list[0].roleId)||{};
   if(list.length===1){const m=list[0];const c=cands.get(m.candId)||{name:m.candName};const blocked=blockReason(m,c);const o=findOrder(m);const os=orderStatus(o,m);
-    if(blocked){modal("Kontaktstatus",`<dl class="kv"><dt>Kandidat</dt><dd><b>${t(c.name||m.candName||"")}</b></dd><dt>Uppdrag</dt><dd>${t(r.title||"Uppdrag utan titel")}</dd></dl><div class="ordbox ${os&&os.k==="ok"?"ok":"blue"}"><p>${esc(blocked)}</p>${os?`<p><b>${esc(os.t)}</b>${o.at?`, beställt ${fmt(o.at)}`:""}</p>`:""}</div><div class="acts" style="justify-content:flex-end"><button class="btn light" type="button" data-close>Stäng</button></div>`);return;}}
+    if(blocked){modal("Kontaktstatus",`<dl class="kv"><dt>Kandidat</dt><dd><b>${t(c.name||m.candName||"")}</b></dd><dt>Uppdrag</dt><dd>${t(r.title||"Uppdrag utan titel")}</dd></dl><div class="ordbox ${os&&os.k==="ok"?"ok":"blue"}"><p>${esc(blocked)}</p>${os?`<p><b>${esc(os.t)}</b>${o.at?`, beställt ${fmt(o.at)}`:""}</p>`:""}${o&&o.status==="skickat"&&o.skickadText?`<p>Texten som gick:</p><p style="white-space:pre-wrap">${esc(o.skickadAmne?o.skickadAmne+"\n\n":"")}${esc(o.skickadText)}</p>`:""}</div><div class="acts" style="justify-content:flex-end"><button class="btn light" type="button" data-close>Stäng</button></div>`);return;}}
   const selectFirst=list.length===1 && orderNeedsChoice(list[0]);
   const orderLabel=selectFirst?"Välj och beställ InMail":"Beställ InMail";
   const names=list.map(m=>(cands.get(m.candId)||{}).name||m.candName||"");
@@ -3117,6 +3117,7 @@ function orderErrorMessage(error){
   const message=String(error?.message||"");
   if(message.startsWith("Kandidaten är inte bedömd."))return "Ditt kandidatval saknas på matchningen. Öppna kandidatkortet och välj kandidaten innan du beställer igen.";
   if(message.startsWith("Kollegan har redan beställt kontakt"))return "En kollega har redan beställt kontakt med kandidaten för uppdraget.";
+  if(message.startsWith("Dagens tak är nått")||message.startsWith("Utskick är tillfälligt pausade"))return message;
   if(message.includes("23505"))return "Beställningen kan redan finnas. Kontrollera kontaktstatus.";
   return "Beställningen kunde inte bekräftas. Kontrollera kontaktstatus innan du försöker igen.";
 }

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sv"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OK:a önskemål</title>
+<title>Partnerns utskick</title>
 <style>
 :root{--bg:#f2f0ec;--surface:#ffffff;--line:#1e282d1c;--fg:#1c2428;--muted:#4a555a;--button:#2d5f8f;--link:#2d5f8f;--ok:#2c7a46;--bad:#b0392f;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#242e33;--surface:#2b353a;--line:#ffffff21;--fg:#f6f5f3;--muted:#bcc0bf;--button:#3d6f9f;--link:#9cc3ea;--ok:#8fbf9a;--bad:#e08f85;color-scheme:dark}}
@@ -34,21 +34,21 @@ button:disabled{opacity:.5;cursor:default}
 #msg{color:var(--muted);font-size:13px}
 a{color:var(--link)}
 </style></head><body><main>
-<h1>OK:a önskemål</h1>
+<h1>Partnerns utskick</h1>
 <p class="status" id="status" role="status">Kontrollerar inloggningen.</p>
 <div class="lead" id="lead"></div>
 <div id="list"></div>
 </main>
-<div class="bar" id="bar" hidden><button id="ok" class="primary" type="button">OK:a alla</button><button id="alla" class="quiet" type="button" hidden>Markera alla</button><button id="nej" class="quiet" type="button">Avvisa valda</button><span id="msg"></span></div>
+<div class="bar" id="bar" hidden><button id="ok" type="button" hidden></button><button id="alla" type="button" hidden></button><button id="nej" class="primary" type="button">Välj vad du vill stryka</button><span id="msg"></span></div>
 <script src="../config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script>
 (async function(){
   const $=id=>document.getElementById(id);
   const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const statusEl=$("status"), lead=$("lead"), list=$("list"), bar=$("bar"), msg=$("msg"), GRANS=5;
+  const statusEl=$("status"), lead=$("lead"), list=$("list"), bar=$("bar"), msg=$("msg");
   let lage="start", email="", kvitto="", pagar=null;
-  // Raden överst säger alltid vilket läge sidan är i. Knapparna visas bara när det finns något att OK:a.
+  // Raden överst säger alltid vilket läge sidan är i. Knappen visas bara när något går att stryka.
   function visa(nytt,status,html){
     lage=nytt; document.documentElement.dataset.lage=nytt;
     statusEl.textContent=status; lead.innerHTML=html||"";
@@ -60,7 +60,7 @@ a{color:var(--link)}
   const sb=window.supabase.createClient(String(C.SUPABASE_URL).replace(/\/+$/,""),C.SUPABASE_KEY,{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 
   function utloggad(){
-    visa("utloggad","Logga in för att se dina OK.",'<a href="#logga-in" id="li-lank" class="stor">Logga in</a>');
+    visa("utloggad","Logga in för att se partnerns utskick.",'<a href="#logga-in" id="li-lank" class="stor">Logga in</a>');
     $("li-lank").addEventListener("click",e=>{e.preventDefault();inloggning();});
   }
   // Länken öppnar inloggningen här på sidan, så att länken i mejlet leder tillbaka hit.
@@ -98,72 +98,72 @@ a{color:var(--link)}
       $("lo-lank").addEventListener("click",loggaUt); return;
     }
     const a=(anv.data||[])[0];
-    if(!a){annatKonto("Inloggad som "+email+", som inte har något konto i ATS:et.","Här visas OK bara för ägarkontot.");return;}
-    if(a.roll!=="agare"){annatKonto("Inloggad som "+email+", som inte är ägarkontot.","Här visas OK bara för ägarkontot.");return;}
-    if(!a.aktiv){annatKonto("Inloggad som "+email+", men kontot är inte aktivt.","Här visas OK bara för ett aktivt ägarkonto.");return;}
-    if(lage==="start")statusEl.textContent="Hämtar kön.";
+    if(!a){annatKonto("Inloggad som "+email+", som inte har något konto i ATS:et.","Sidan visas bara för ägarkontot.");return;}
+    if(a.roll!=="agare"){annatKonto("Inloggad som "+email+", som inte är ägarkontot.","Sidan visas bara för ägarkontot.");return;}
+    if(!a.aktiv){annatKonto("Inloggad som "+email+", men kontot är inte aktivt.","Sidan visas bara för ett aktivt ägarkonto.");return;}
+    if(lage==="start")statusEl.textContent="Hämtar utskicken.";
     await load();
   }
   function kontrolleraEnGang(){ if(!pagar)pagar=kontrollera().finally(()=>{pagar=null;}); return pagar; }
 
+  // Filips beslut 29 november 2026 kl 20.15: inget väntar längre på Filips OK. Sidan är en läsvy över partnerns utskick,
+  // och det som ännu inte har gått kan strykas.
+  const STRYKBAR=["angerfrist","bestalld","vantar-text","vantar-godkannande"];
+  const KO=["angerfrist","bestalld","vantar-text","vantar-godkannande","godkand","pagar"];
+  const tid=x=>x?new Date(x).toLocaleString("sv-SE",{timeZone:"Europe/Stockholm",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+  function lageText(x){
+    if(x.status==="angerfrist")return"Ångerfrist, går i kön efter "+tid(x.extra&&x.extra.fristTill);
+    if(x.status==="bestalld")return"I kön, skickas vid Kandidatkontakts nästa körning (minut 05, kl 07 till 21)";
+    if(x.status==="godkand"||x.status==="pagar")return"Skickas nu";
+    if(x.status==="vantar-text")return"Väntar på uppdragets InMail-grund: "+(x.fel||"");
+    if(x.status==="vantar-godkannande")return"Gammal rad som väntade på OK: "+(x.fel||"");
+    if(x.status==="skickat")return"Skickat "+tid(x.kvittens||x.status_at);
+    if(x.status==="angrad")return"Ångrad av partnern "+tid(x.status_at);
+    if(x.status==="kontrolleras")return"Kontrolleras: "+(x.fel||"oklar kvittens");
+    return"Stoppat: "+(x.fel||x.status);
+  }
   async function load(){
-    const r=await sb.from("kontaktbestallningar").select("id,nyckel,role_id,cand_id,cand_name,match_id,bestallare_namn,fel,instruktion,created_at").eq("status","vantar-godkannande").order("created_at",{ascending:true});
-    if(r.error){const k=kvitto; kvitto=""; visa("fel","Kunde inte läsa kön.",(k?esc(k)+" ":"")+esc(r.error.message)+". Ladda om sidan om en stund.");return;}
+    const sedan=new Date(Date.now()-7*864e5).toISOString();
+    const r=await sb.from("kontaktbestallningar").select("id,nyckel,role_id,cand_id,cand_name,bestallare_namn,status,status_at,fel,kvittens,extra,created_at").gte("created_at",sedan).order("created_at",{ascending:false});
+    if(r.error){const k=kvitto; kvitto=""; visa("fel","Kunde inte läsa utskicken.",(k?esc(k)+" ":"")+esc(r.error.message)+". Ladda om sidan om en stund.");return;}
     const rows=r.data||[];
-    if(!rows.length){const k=kvitto; kvitto=""; visa("tom","Inget väntar på ditt OK.",(k?esc(k)+" ":"")+"Senast kontrollerat kl "+klockslag()+".");return;}
+    if(!rows.length){const k=kvitto; kvitto=""; visa("tom","Inga beställningar de senaste sju dagarna.",(k?esc(k)+" ":"")+"Senast kontrollerat kl "+klockslag()+".");return;}
     const uniq=k=>[...new Set(rows.map(x=>x[k]).filter(Boolean))];
-    const [ro,ca,ma,st]=await Promise.all([
+    const [ro,ca]=await Promise.all([
       sb.from("roles").select("id,ref,title,location").in("id",uniq("role_id")),
-      sb.from("candidates").select("id,recruiter_url,linkedin").in("id",uniq("cand_id")),
-      sb.from("matches").select("id,score").in("id",uniq("match_id")),
-      sb.rpc("ok_uppdragslage",{p_roles:uniq("role_id")})]);
-    const R=new Map((ro.data||[]).map(x=>[x.id,x])), K=new Map((ca.data||[]).map(x=>[x.id,x])), M=new Map((ma.data||[]).map(x=>[x.id,x]));
-    // Stängt uppdrag eller passerad sista svarsdag: raden går bara att avvisa. Databasen stoppar den ändå om den skulle släppas.
-    const S=new Map((st&&!st.error&&st.data||[]).filter(x=>x.stangt).map(x=>[x.role_id,x.skal||"Uppdraget är stängt."]));
-    const nStangda=rows.filter(x=>S.has(x.role_id)).length;
-    const forbock=rows.length<=GRANS;   // få: allt förbockat, ett klick. Många: inget förbockat, så att en hel hög inte släpps av misstag.
+      sb.from("candidates").select("id,recruiter_url,linkedin").in("id",uniq("cand_id"))]);
+    const R=new Map((ro.data||[]).map(x=>[x.id,x])), K=new Map((ca.data||[]).map(x=>[x.id,x]));
+    const delar=[["Inte skickat än",rows.filter(x=>KO.includes(x.status))],["Skickat",rows.filter(x=>x.status==="skickat"||x.status==="svar")],["Stoppat eller ångrat",rows.filter(x=>!KO.includes(x.status)&&x.status!=="skickat"&&x.status!=="svar")]];
+    const nKo=delar[0][1].length, nStryk=rows.filter(x=>STRYKBAR.includes(x.status)).length;
     lage="lista"; document.documentElement.dataset.lage=lage;
-    statusEl.textContent=rows.length+" önskemål väntar på ditt OK.";
-    lead.textContent=(forbock?"Ett klick släpper alla. Bocka ur dem du vill vänta med.":"Det är många, så inget är förbockat. Bocka i dem du vill släppa eller tryck Markera alla.")+(nStangda?" "+(nStangda===1?"1 gäller ett uppdrag som är stängt och kan bara avvisas.":nStangda+" gäller uppdrag som är stängda och kan bara avvisas."):"");
-    $("alla").hidden=forbock;
-    const groups=new Map(); rows.forEach(x=>{if(!groups.has(x.role_id))groups.set(x.role_id,[]);groups.get(x.role_id).push(x);});
-    list.innerHTML=[...groups.entries()].map(([id,xs])=>{
-      const ro=R.get(id)||{}, stangt=S.get(id)||"";
-      return "<section><h2>"+esc(((ro.ref||"")+" "+(ro.title||id)).trim())+(ro.location?", "+esc(ro.location):"")+(stangt?" · Stängt":"")+"</h2>"+xs.map(x=>{
-        const c=K.get(x.cand_id)||{}, m=M.get(x.match_id)||{}, url=c.recruiter_url||c.linkedin||"";
-        const t=new Date(x.created_at).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-        const namn=esc(x.cand_name||x.cand_id);
-        return '<label class="row"><input type="checkbox" data-id="'+esc(x.id)+'"'+(stangt?' data-stangt="1"':(forbock?" checked":""))+'><span class="who">'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+namn+"</a>":namn)+(m.score!=null?' <span class="score">'+esc(Math.round(m.score))+"</span>":"")+'</span><span class="why">'+(stangt?esc(stangt)+" Kan bara avvisas.<br>":"")+esc(x.fel||"")+(x.instruktion?"<br>Medskick: "+esc(x.instruktion):"")+'</span><span class="when">'+esc(x.bestallare_namn||"")+", "+esc(t)+"</span></label>";
-      }).join("")+"</section>";
-    }).join("");
-    bar.hidden=false; upd();
+    statusEl.textContent=nKo?(nKo===1?"1 beställning har inte gått än.":nKo+" beställningar har inte gått än."):"Inget i kön just nu.";
+    lead.textContent="Partnerns InMail går utan ditt OK. Här ser du vad som gått de senaste sju dagarna och kan stryka det som ännu inte skickats.";
+    list.innerHTML=delar.filter(([,xs])=>xs.length).map(([rubrik,xs])=>"<section><h2>"+esc(rubrik)+" ("+xs.length+")</h2>"+xs.map(x=>{
+      const c=K.get(x.cand_id)||{}, ro=R.get(x.role_id)||{}, url=c.recruiter_url||c.linkedin||"", namn=esc(x.cand_name||x.cand_id);
+      const kan=STRYKBAR.includes(x.status);
+      return '<label class="row">'+(kan?'<input type="checkbox" data-id="'+esc(x.id)+'">':'<span></span>')+'<span class="who">'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+namn+"</a>":namn)+'</span><span class="why">'+esc(((ro.ref||"")+" "+(ro.title||x.role_id)).trim())+"<br>"+esc(lageText(x))+'</span><span class="when">'+esc(x.bestallare_namn||"")+", beställt "+esc(tid(x.created_at))+"</span></label>";
+    }).join("")+"</section>").join("");
+    bar.hidden=!nStryk; $("ok").hidden=true; $("alla").hidden=true; upd();
     msg.textContent=kvitto; kvitto="";
   }
   function upd(){
-    const all=list.querySelectorAll("input[type=checkbox]").length, sel=list.querySelectorAll("input[type=checkbox]:checked").length;
-    const allOk=list.querySelectorAll("input[type=checkbox]:not([data-stangt])").length, selOk=list.querySelectorAll("input[type=checkbox]:checked:not([data-stangt])").length;
-    $("ok").textContent=!sel?"Välj vilka du vill släppa":!selOk?"Stängt uppdrag, kan bara avvisas":selOk===allOk?"OK:a alla "+allOk:"OK:a "+selOk+" valda";
-    $("alla").textContent=sel===all?"Avmarkera alla":"Markera alla";
-    $("ok").disabled=!selOk; $("nej").disabled=!sel;
+    const sel=list.querySelectorAll("input[type=checkbox]:checked").length;
+    $("nej").textContent=sel?"Stryk "+sel+" valda":"Välj vad du vill stryka"; $("nej").disabled=!sel;
   }
   list.addEventListener("change",upd);
-  $("alla").addEventListener("click",()=>{const bs=[...list.querySelectorAll("input[type=checkbox]")], on=bs.some(b=>!b.checked); bs.forEach(b=>{b.checked=on;}); upd();});
-  async function act(ok){
+  async function act(){
     if(lage!=="lista")return;
-    const ids=[...list.querySelectorAll("input[type=checkbox]:checked"+(ok?":not([data-stangt])":""))].map(i=>Number(i.dataset.id)).filter(n=>Number.isFinite(n));
+    const ids=[...list.querySelectorAll("input[type=checkbox]:checked")].map(i=>Number(i.dataset.id)).filter(n=>Number.isFinite(n));
     if(!ids.length){msg.textContent="Inget valt.";return;}
-    $("ok").disabled=$("nej").disabled=true; msg.textContent="Sparar.";
+    $("nej").disabled=true; msg.textContent="Sparar.";
     const now=new Date().toISOString();
-    const patch=ok?{status:"bestalld",krav_godkannande:false,fel:"",status_at:now,status_av:email}:{status:"avvisad",fel:"Inte godkänd av Filip",status_at:now,status_av:email};
-    const r=await sb.from("kontaktbestallningar").update(patch).in("id",ids).eq("status","vantar-godkannande").select("id,status,fel");
+    const r=await sb.from("kontaktbestallningar").update({status:"avvisad",krav_godkannande:false,fel:"Struken av Filip",status_at:now,status_av:email}).in("id",ids).in("status",STRYKBAR).select("id");
     if(r.error){upd();msg.textContent="Det gick inte: "+r.error.message;return;}
-    // Databasen har sista ordet: en rad som spärren stoppade kommer tillbaka som avvisad med skälet.
-    const d=r.data||[], n=ok?d.filter(x=>(x.status||"bestalld")==="bestalld").length:d.length, stopp=ok?d.filter(x=>x.status&&x.status!=="bestalld"):[];
-    kvitto=ok?(n===1?"1 släppt.":n+" släppta.")+(n?" Utkasten skrivs vid nästa körning.":"")+(stopp.length?" "+(stopp.length===1?"1 stoppades":stopp.length+" stoppades")+" och skickas inte: "+(stopp[0].fel||"stoppad av spärren"):""):(n===1?"1 avvisad.":n+" avvisade.");
+    const n=(r.data||[]).length;
+    kvitto=(n===1?"1 struken.":n+" strukna.")+(n<ids.length?" "+(ids.length-n)+" hann gå vidare och kunde inte strykas.":"");
     await load();
   }
-  $("ok").addEventListener("click",()=>act(true));
-  $("nej").addEventListener("click",()=>act(false));
+  $("nej").addEventListener("click",()=>act());
   // Kommer du tillbaka till fliken kontrolleras läget igen, utom när en lista eller inloggningen är öppen.
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&(lage==="tom"||lage==="fel"||lage==="utloggad"))kontrolleraEnGang();});
   kontrolleraEnGang();
