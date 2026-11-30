@@ -587,6 +587,16 @@ let roles=new Map(),cands=new Map(),matches=new Map(),comments=new Map(),orders=
 const CF_EXTRA=[["linkedin","LinkedIn","url"],["tillganglig","Tillgänglig","text"],["timpris","Timpris","text"],["bolagsform","Bolagsform","text"]];
 const CF_LABEL={phone:"Telefon",email:"Mejl",linkedin:"LinkedIn",tillganglig:"Tillgänglighet",timpris:"Timpris",bolagsform:"Bolagsform",anteckning:"Anteckning"};
 const contactOf=c=>{const k=kuppg.get(c.id)||{};const v=f=>String(k[f]!=null&&k[f]!==""?k[f]:(c[f]||""));return{phone:v("phone"),email:v("email"),linkedin:v("linkedin"),tillganglig:v("tillganglig"),timpris:v("timpris"),bolagsform:v("bolagsform"),anteckning:String(k.anteckning||""),at:k.at,avNamn:k.avNamn};};
+// Hämta nummer via Talendary (Filips order 30 nov 2026, del 1). Syns bara när telefon saknas. Uppslaget görs inom en timme.
+const nrHamtas=new Set();
+const hamtaNrBtn=c=>c&&c.id&&canWrite?`<button type="button" class="btn light small" data-hamta-nr="${esc(c.id)}" ${nrHamtas.has(c.id)?"disabled":""}>${nrHamtas.has(c.id)?"Numret hämtas …":"Hämta nummer"}</button>`:"";
+document.addEventListener("click",async e=>{const b=e.target.closest?.("[data-hamta-nr]");if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();
+  const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc){toast("Kopplingen saknas.");return;}
+  b.disabled=true;const id=b.dataset.hamtaNr;
+  try{const r=await RT.rpc("telefon_hamta",{p_cand:id});if(r.error){toast("Det gick inte att beställa numret ("+(r.error.code||"fel")+").");b.disabled=false;return;}
+    const d=r.data||{};if(d.lagd){nrHamtas.add(id);b.textContent="Numret hämtas …";}else b.disabled=d.skal==="Numret hämtas redan.";
+    toast(d.text||d.skal||"Klart.");}
+  catch(_){toast("Det gick inte att beställa numret.");b.disabled=false;}},true);
 let ordersState="laddar",ordersErr="";
 let view="lista",selected=null,query="",sokQuery="",showArch=false,procPick={},focusPick={},fTab={id:null,tab:null},candSel=null,backView="konsulter";
 const drafts={};   // utkast per matchning och uppdrag, töms först efter bekräftad sparning
@@ -857,7 +867,7 @@ function renderKandidat(d){
   const ls=linksForCand(c.id).sort((a,b)=>(b.stageAt||b.updatedAt||"").localeCompare(a.stageAt||a.updatedAt||""));
   const best=ls.reduce((m,x)=>x.score!=null&&(m==null||x.score>m)?x.score:m,null);
   const ct=contactOf(c);
-  const cfHTML=`<span class="cf"><label>Telefon<input type="tel" class="${ct.phone?"filled":""}" data-cf="phone" data-cand="${esc(c.id)}" value="${esc(ct.phone)}" size="${Math.max(9,ct.phone.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.phone?`<a href="tel:${esc(String(ct.phone).replace(/\s/g,""))}" title="Ring" data-ext>↗</a>`:""}</label><label>Mejl<input type="email" class="${ct.email?"filled":""}" data-cf="email" data-cand="${esc(c.id)}" value="${esc(ct.email)}" size="${Math.max(9,ct.email.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.email?`<a href="mailto:${esc(ct.email)}" title="Mejla" data-ext>↗</a>`:""}</label></span>`;
+  const cfHTML=`<span class="cf"><label>Telefon<input type="tel" class="${ct.phone?"filled":""}" data-cf="phone" data-cand="${esc(c.id)}" value="${esc(ct.phone)}" size="${Math.max(9,ct.phone.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.phone?`<a href="tel:${esc(String(ct.phone).replace(/\s/g,""))}" title="Ring" data-ext>↗</a>`:""}</label>${ct.phone?"":hamtaNrBtn(c)}<label>Mejl<input type="email" class="${ct.email?"filled":""}" data-cf="email" data-cand="${esc(c.id)}" value="${esc(ct.email)}" size="${Math.max(9,ct.email.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.email?`<a href="mailto:${esc(ct.email)}" title="Mejla" data-ext>↗</a>`:""}</label></span>`;
   const rows=ls.map(m=>{const r=roles.get(m.roleId);const[s,k]=contactSub(m);const rp=replyOf(m,findOrder(m));return`<div class="pot-row cur"><button type="button" class="wcand" data-openm="${esc(m.id)}">${t([r?.ref,r?.title].filter(Boolean).join(" ")||m.roleId)}</button><span class="pl">${r?.location?t(r.location)+" · ":""}${procOf(m)==="kontakt"?`<span class="ftxt ${k}">${esc(s)}</span>`:`<span class="pill blue">${esc(STAGE[stageOf(m)]||stageOf(m))}</span>`}${rp?` · <span class="ftxt ${rp.tolkning==="positiv"?"ok":rp.tolkning==="negativ"?"bad":"warn"}">${esc((TOLK[rp.tolkning]||TOLK.okand)[0])}</span>`:""}${m.score!=null?` · <span class="score ${scoreClass(m.score)}" title="${esc(scoreTitle(m))}">${m.score} %</span>`:""}${m.kravstatus?` · ${esc(m.kravstatus)}`:""}</span><span class="pk">${bedOf(m)?`<span class="pill ${bedOf(m)==="ja"?"ok":"bad"}">Din bedömning: ${bedOf(m)}</span>`:""}</span><button class="tbtn" type="button" data-openm="${esc(m.id)}">Öppna i uppdraget</button></div>`;}).join("");
   const pot=potentialRoles(c);
   const potRows=pot.map(x=>{const r=x.r;return`<div class="pot-row"><button type="button" class="wcand" data-openr="${esc(r.id)}">${t([r.ref,r.title].filter(Boolean).join(" "))}</button><span class="pl">${r.location?t(r.location)+" · ":""}${daysHTML(r)}</span><span class="pk">${x.hits.slice(0,4).map(h=>`<span class="pill">${esc(h)}</span>`).join("")}</span>${canWrite?`<button class="btn small ${c.linkedin?"":"light"}" type="button" data-foresla="${esc(r.id)}" data-cand="${esc(c.id)}" data-from="cand" ${c.linkedin?"":`disabled title="LinkedIn-länk saknas på kandidaten"`}>Föreslå på uppdraget</button>`:""}</div>`;}).join("");
@@ -1087,7 +1097,7 @@ function cardHTML(m,idx,n){
   const o=findOrder(m),os=orderStatus(o,m),rp=replyOf(m,o);
   const[subT,subK]=contactSub(m);
   const ct=contactOf(c);
-  const cfHTML=`<span class="cf"><label>Telefon<input type="tel" class="${ct.phone?"filled":""}" data-cf="phone" data-cand="${esc(c.id)}" value="${esc(ct.phone)}" size="${Math.max(9,ct.phone.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.phone?`<a href="tel:${esc(String(ct.phone).replace(/\s/g,""))}" title="Ring">↗</a>`:""}</label><label>Mejl<input type="email" class="${ct.email?"filled":""}" data-cf="email" data-cand="${esc(c.id)}" value="${esc(ct.email)}" size="${Math.max(9,ct.email.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.email?`<a href="mailto:${esc(ct.email)}" title="Mejla">↗</a>`:""}</label>${ct.at?`<span class="cfnote">inlagt ${fmt(ct.at)}${ct.avNamn?" av "+esc(ct.avNamn):""}${(kuppg.get(c.id)||{}).synkad===false?", synkas till huvudregistret":""}</span>`:""}</span>`;
+  const cfHTML=`<span class="cf"><label>Telefon<input type="tel" class="${ct.phone?"filled":""}" data-cf="phone" data-cand="${esc(c.id)}" value="${esc(ct.phone)}" size="${Math.max(9,ct.phone.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.phone?`<a href="tel:${esc(String(ct.phone).replace(/\s/g,""))}" title="Ring">↗</a>`:""}</label>${ct.phone?"":hamtaNrBtn(c)}<label>Mejl<input type="email" class="${ct.email?"filled":""}" data-cf="email" data-cand="${esc(c.id)}" value="${esc(ct.email)}" size="${Math.max(9,ct.email.length+1)}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${ct.email?`<a href="mailto:${esc(ct.email)}" title="Mejla">↗</a>`:""}</label>${ct.at?`<span class="cfnote">inlagt ${fmt(ct.at)}${ct.avNamn?" av "+esc(ct.avNamn):""}${(kuppg.get(c.id)||{}).synkad===false?", synkas till huvudregistret":""}</span>`:""}</span>`;
   const li=c.linkedin?`<a href="${esc(c.linkedin)}" target="_blank" rel="noopener">LinkedIn ↗</a>`:"";
   const orderBtn=pxMatchOrder(m,c);
   const bedomBox=pingHTML("kandidat",m);
@@ -2233,6 +2243,39 @@ function pxAgendaRole(role, counts, reason, review=false){
     <h3>${pxAgendaLink(role)}</h3>${review&&counts?.review?`<a class="px-agenda-link" href="#uppdrag=${esc(encodeURIComponent(role.id))}" data-openr="${esc(role.id)}">Bedöm ${counts.review} ${counts.review===1?"kandidat":"kandidater"}</a>`:""}
     ${reason?`<p>${t(reason)}</p>`:""}${pxTeamControls(role.id)}</article>`;
 }
+// Uppdrag som partnern själv har beställt ligger överst (Filips regel 30 november 2026): kvar tills alla kandidater är bedömda eller uppdraget hoppas över.
+let pxBest=null,pxBestFel="",pxBestBusy=false,pxBestAldre=false;
+async function pxBestLas(){const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc)return;
+  let r;try{r=await RT.rpc("partner_bestallda",{});}catch(e){r={error:e};}
+  if(r&&r.error){const m=String(r.error.message||r.error.code||"");pxBest=null;pxBestFel=/does not exist|Could not find the function|PGRST202/i.test(m)?"":"Dina beställda uppdrag kunde inte läsas.";}
+  else{pxBest=Array.isArray(r&&r.data)?r.data:[];pxBestFel="";}
+  if(view==="lista")renderDetail();}
+function pxBestHTML(){
+  if(pxBestFel)return `<section class="px-best"><h2>Dina beställda uppdrag</h2><p role="alert">${esc(pxBestFel)}</p></section>`;
+  const rows=(pxBest||[]).filter(x=>x&&roles.has(x.roleId));
+  if(!rows.length)return "";
+  const rad=x=>{const r=roles.get(x.roleId),n=Number(x.obedomda)||0,ja=Number(x.intressanta)||0;
+    const steg=x.lage==="bedom"?`<b>${n} ${n===1?"kandidat":"kandidater"} att bedöma</b>`
+      :x.lage==="kontakta"?`Alla bedömda, ${ja} Intressant. Nästa steg: skicka InMail eller ring.`
+      :"Alla bedömda, ingen Intressant.";
+    const knapp=x.lage==="generera"?`<button type="button" class="btn small" data-best-gen="${esc(r.id)}" ${pxBestBusy?"disabled":""}>Generera mer kandidater</button>`
+      :`<a class="btn small" href="#uppdrag=${esc(encodeURIComponent(r.id))}" data-openr="${esc(r.id)}" data-step="kontakt">${x.lage==="bedom"?"Bedöm":"Öppna uppdraget"}</a>`;
+    return `<article class="px-agenda-card"><div class="px-agenda-meta"><span class="px-agenda-deadline"><i aria-hidden="true"></i>${daysHTML(r)}</span></div>
+      <h3>${pxAgendaLink(r)}</h3><p>${steg}</p><div class="ls-knappar">${knapp}<button type="button" class="btn light small" data-best-hoppa="${esc(r.id)}" ${pxBestBusy?"disabled":""}>Hoppa över</button></div></article>`;};
+  // Nyast inkomna först, högst fem. Äldre bakom Visa äldre (Filip 30 nov 09.21).
+  const forsta=rows.slice(0,5),aldre=rows.slice(5);
+  return `<section class="px-best"><h2>Dina beställda uppdrag</h2><p class="ls-liten">Uppdrag du själv har lämnat in, nyast först. De ligger här tills du har bedömt alla kandidater eller hoppat över uppdraget.</p>${forsta.map(rad).join("")}${aldre.length?`<details class="px-best-aldre" ${pxBestAldre?"open":""}><summary>Visa äldre · ${aldre.length}</summary>${aldre.map(rad).join("")}</details>`:""}</section>`;
+}
+document.addEventListener("click",async e=>{
+  const h=e.target.closest?.("[data-best-hoppa],[data-best-gen]");if(!h||h.disabled||view!=="lista")return;e.preventDefault();
+  const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc||pxBestBusy)return;pxBestBusy=true;renderDetail();
+  try{
+    if(h.dataset.bestHoppa){const r=await RT.rpc("partner_bestallt_hoppa",{p_role:h.dataset.bestHoppa,p_hoppa:true});
+      toast(r.error?"Det gick inte att spara.":(r.data&&r.data.sparat?"Uppdraget är hoppat över.":(r.data&&r.data.skal)||"Det gick inte att spara."));}
+    else{const r=await RT.rpc("ats_generera",{p_role:h.dataset.bestGen,p_typ:"talendary"});
+      toast(r.error?String(r.error.message||"Det gick inte att beställa."):"Fler kandidater är beställda.");}
+  }finally{pxBestBusy=false;await pxBestLas();}
+});
 function arbetsdagHTML(){
   const state=arbetsdagSnapshot(), team=pxTeamRows(), cards=[], mine=new Set(), suggestions=[];
   if(recentMayRead()){
@@ -2262,6 +2305,7 @@ function arbetsdagHTML(){
   const empty=!cards.length&&!actions&&!suggestions.length;
   return `<section class="px-day px-agenda-day" aria-label="Arbetsdag">
     <section class="px-agenda-main"><h1 id="px-next" tabindex="-1">Föreslagen agenda</h1>
+    ${pxBestHTML()}
     ${actions?`<section class="px-actionlist"><h2>Att följa upp</h2><ul>${actions}</ul>${pager}</section>`:""}
     ${cards.length?`<section><h2>Mina uppdrag</h2>${cards.join("")}</section>`:""}
     ${suggestions.length?`<section><h2>Föreslagna uppdrag</h2>${suggestions.join("")}</section>`:""}
@@ -2277,6 +2321,7 @@ document.addEventListener("toggle",event=>{
   if(e?.classList?.contains("px-submitted"))pxListsOpen=e.open;
   if(e?.classList?.contains("px-agenda-recent"))pxAgendaRecentOpen=e.open;
   if(e?.id==="px-selections")pxSelectionsOpen=e.open;
+  if(e?.classList?.contains("px-best-aldre"))pxBestAldre=e.open;
 },true);
 document.addEventListener("click",event=>{
   if(view!=="lista")return;
@@ -2868,6 +2913,7 @@ function renderLista(d){
   if(lsUpptagen)document.querySelectorAll("#px-selections button,#px-selections input").forEach(b=>b.disabled=true);}
 const lsRader=a=>Array.isArray(a)&&a.every(x=>x!==null&&typeof x==="object"&&!Array.isArray(x));
 async function lsLas(){const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc){lsData=null;lsFel="Listan går inte att läsa.";if(view==="lista")renderDetail();return;}
+  pxBestLas();
   let r;try{r=await RT.rpc("satsa_lista",{});}catch(e){r={error:e};}
   if(r&&r.error){lsData=null;const m=String(r.error.message||r.error.code||"");lsFel=/does not exist|Could not find the function|PGRST202/i.test(m)?"Listan är inte införd i databasen än.":"Listan kunde inte läsas: "+m;}
   else if(!r||!r.data||!lsRader(r.data.uppdrag)||r.data.uppdrag.some(x=>x.namn!=null&&!lsRader(x.namn))||(r.data.nej!=null&&!lsRader(r.data.nej))){lsData=null;lsFel="Svaret från listan gick inte att tolka. Uppdragen kan inte visas just nu.";}
@@ -3171,7 +3217,7 @@ async function setBedomning(matchId,val){
   const prev=bed.get(matchId);const now=nowIso();const docId=(prev&&prev._docId)||(matchId+"~"+userId);
   const doc={matchId,roleId:m.roleId,candId:m.candId,bedomning:nv,at:now,av:userId,avNamn:userName,synkad:false};
   bed.set(matchId,{...doc,_docId:docId});renderDetail();
-  try{await db.doc("bedomningar/"+docId).set(doc);toast(nv==="ja"?"Kandidaten är vald.":nv==="nej"?"Kandidaten ligger under Avslutade och avvisade.":"Ditt val har återställts.");return true;}
+  try{await db.doc("bedomningar/"+docId).set(doc);setTimeout(pxBestLas,1500);toast(nv==="ja"?"Kandidaten är vald.":nv==="nej"?"Kandidaten ligger under Avslutade och avvisade.":"Ditt val har återställts.");return true;}
   catch(e){if(prev)bed.set(matchId,prev);else bed.delete(matchId);renderDetail();const rap=await rapporteraFel("bedömning",e,doc);toast("Bedömningen kunde inte sparas ("+(e.code||"fel")+")."+rapportText(rap));}
   finally{pxSavingChoice.delete(matchId);renderDetail();}
 }
