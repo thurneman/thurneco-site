@@ -598,7 +598,7 @@ body{font-size:15px}
 <div class="app">
   <header class="topbar">
     <div class="brand" title="Huvudregistret, bara Filip. Partnervyn heter ATS Tomas.">ATS Filip <small id="counts" hidden>laddar …</small></div>
-    <nav class="nav" id="view-toggle" aria-label="Huvudvyer"><button type="button" data-v="oversikt" aria-pressed="false">Översikt</button><button type="button" data-v="pipeline" aria-pressed="true">Uppdrag</button><button type="button" data-v="kandidater" aria-pressed="false">Kandidater</button><button type="button" data-v="ko" aria-pressed="false">Kö <span id="ko-count"></span></button></nav>
+    <span id="nr-saldo" class="nr-saldo" style="font-size:12px;color:var(--muted,#666);margin-right:.6rem" hidden></span><nav class="nav" id="view-toggle" aria-label="Huvudvyer"><button type="button" data-v="oversikt" aria-pressed="false">Översikt</button><button type="button" data-v="pipeline" aria-pressed="true">Uppdrag</button><button type="button" data-v="kandidater" aria-pressed="false">Kandidater</button><button type="button" data-v="ko" aria-pressed="false">Kö <span id="ko-count"></span></button></nav>
     <div class="bizseg" id="bizseg" role="group" aria-label="Affär"><button type="button" data-biz="recruitment">Rekrytering</button><button type="button" data-biz="consulting">Konsult</button><button type="button" data-biz="all">Alla affärer</button></div>
     <div class="spacer"></div>
     <button class="tbtn" type="button" id="btn-roles-toggle" aria-pressed="true" title="Visa eller dölj uppdragslistan">☰ Lista</button>
@@ -756,6 +756,16 @@ document.addEventListener("click",async e=>{const b=e.target.closest?.("[data-ha
     const d=r.data||{};if(d.lagd){nrHamtas.add(id);b.textContent="Numret hämtas …";}else b.disabled=d.skal==="Numret hämtas redan.";
     toast(d.text||d.skal||"Klart.");}
   catch(_){toast("Det gick inte att beställa numret.");b.disabled=false;}},true);
+// Saldot för nummeruppslag (Filip 30 nov 09.21): visas för ägaren och ändras när Talendary har svarat om påfyllning.
+async function nrSaldoLas(){const el=document.getElementById("nr-saldo"),RT=window.ATS_RUNTIME;if(!el||!RT||!RT.rpc)return;
+  try{const r=await RT.rpc("telefon_saldo",{});const d=r&&r.data;if(r.error||!d){el.hidden=true;return;}
+    el.hidden=false;el.innerHTML=`Nummerkrediter kvar: <b>${esc(String(d.kvar))}</b> av ${esc(String(d.saldo))} <button type="button" class="btn light small" data-nr-saldo>Ändra saldo</button>`;}catch(_){el.hidden=true;}}
+document.addEventListener("click",async e=>{const b=e.target.closest?.("[data-nr-saldo]");if(!b)return;e.preventDefault();
+  const v=window.prompt("Nytt saldo i Talendary, i krediter (heltal). Det som dras efter nu räknas från det här saldot.","");if(v===null)return;
+  const n=Number(String(v).trim());if(!Number.isInteger(n)||n<0){toast("Skriv ett heltal.");return;}
+  const r=await window.ATS_RUNTIME.rpc("telefon_saldo_satt",{p_saldo:n});
+  toast(r.error?"Saldot kunde inte sparas.":(r.data&&r.data.sparat?"Saldot är sparat. Kvar: "+r.data.kvar+".":(r.data&&r.data.skal)||"Saldot kunde inte sparas."));nrSaldoLas();});
+setTimeout(nrSaldoLas,2500);setInterval(nrSaldoLas,300000);
 const toast=msg=>{const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),2600);};
 const setSync=(msg,err)=>{const el=$("#sync");el.textContent=msg;el.className=err?"err":"";};
 

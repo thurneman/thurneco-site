@@ -2244,7 +2244,7 @@ function pxAgendaRole(role, counts, reason, review=false){
     ${reason?`<p>${t(reason)}</p>`:""}${pxTeamControls(role.id)}</article>`;
 }
 // Uppdrag som partnern själv har beställt ligger överst (Filips regel 30 november 2026): kvar tills alla kandidater är bedömda eller uppdraget hoppas över.
-let pxBest=null,pxBestFel="",pxBestBusy=false;
+let pxBest=null,pxBestFel="",pxBestBusy=false,pxBestAldre=false;
 async function pxBestLas(){const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc)return;
   let r;try{r=await RT.rpc("partner_bestallda",{});}catch(e){r={error:e};}
   if(r&&r.error){const m=String(r.error.message||r.error.code||"");pxBest=null;pxBestFel=/does not exist|Could not find the function|PGRST202/i.test(m)?"":"Dina beställda uppdrag kunde inte läsas.";}
@@ -2262,7 +2262,9 @@ function pxBestHTML(){
       :`<a class="btn small" href="#uppdrag=${esc(encodeURIComponent(r.id))}" data-openr="${esc(r.id)}" data-step="kontakt">${x.lage==="bedom"?"Bedöm":"Öppna uppdraget"}</a>`;
     return `<article class="px-agenda-card"><div class="px-agenda-meta"><span class="px-agenda-deadline"><i aria-hidden="true"></i>${daysHTML(r)}</span></div>
       <h3>${pxAgendaLink(r)}</h3><p>${steg}</p><div class="ls-knappar">${knapp}<button type="button" class="btn light small" data-best-hoppa="${esc(r.id)}" ${pxBestBusy?"disabled":""}>Hoppa över</button></div></article>`;};
-  return `<section class="px-best"><h2>Dina beställda uppdrag</h2><p class="ls-liten">Uppdrag du själv har lämnat in. De ligger här tills du har bedömt alla kandidater eller hoppat över uppdraget.</p>${rows.map(rad).join("")}</section>`;
+  // Nyast inkomna först, högst fem. Äldre bakom Visa äldre (Filip 30 nov 09.21).
+  const forsta=rows.slice(0,5),aldre=rows.slice(5);
+  return `<section class="px-best"><h2>Dina beställda uppdrag</h2><p class="ls-liten">Uppdrag du själv har lämnat in, nyast först. De ligger här tills du har bedömt alla kandidater eller hoppat över uppdraget.</p>${forsta.map(rad).join("")}${aldre.length?`<details class="px-best-aldre" ${pxBestAldre?"open":""}><summary>Visa äldre · ${aldre.length}</summary>${aldre.map(rad).join("")}</details>`:""}</section>`;
 }
 document.addEventListener("click",async e=>{
   const h=e.target.closest?.("[data-best-hoppa],[data-best-gen]");if(!h||h.disabled||view!=="lista")return;e.preventDefault();
@@ -2319,6 +2321,7 @@ document.addEventListener("toggle",event=>{
   if(e?.classList?.contains("px-submitted"))pxListsOpen=e.open;
   if(e?.classList?.contains("px-agenda-recent"))pxAgendaRecentOpen=e.open;
   if(e?.id==="px-selections")pxSelectionsOpen=e.open;
+  if(e?.classList?.contains("px-best-aldre"))pxBestAldre=e.open;
 },true);
 document.addEventListener("click",event=>{
   if(view!=="lista")return;
