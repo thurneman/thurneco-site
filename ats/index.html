@@ -636,7 +636,7 @@ body{font-size:15px}
 <script src="config.js"></script> <!-- supabase -->
 <script src="ats-runtime.js"></script> <!-- supabase -->
 <script>
-const STAGES=[["matchad","Matchad"],["ansokt","Ansökt"],["kontaktad","Kontaktad"],["intresserad","Intresserad"],["presenterad","Presenterad"],["intervju","Intervju"],["erbjudande","Erbjudande"],["avslutad","Avslutad"]];
+const STAGES=[["matchad","Matchad"],["ansokt","Ansökt"],["kontaktad","Kontaktad"],["intresserad","Har svarat intresserad"],["presenterad","Presenterad"],["intervju","Intervju"],["erbjudande","Erbjudande"],["avslutad","Avslutad"]];
 const ROLE_STATUS=[["ny","Ny"],["pagar","Pågår"],["presenterad","Presenterad"],["vunnen","Vunnen"],["tillsatt","Tillsatt"],["forlorad","Förlorad"],["stoppad","Stoppad"],["utgangen","Utgången"]];
 const CATEGORIES=["IT & data","Teknik & industri","Projektledning & verksamhet","HR & administration","Vård"];
 const ACTIVE=new Set(["ny","pagar","presenterad"]);
@@ -993,7 +993,7 @@ let ovPick="dialog";
 const OV=[
   ["bedoma","Att bedöma","Ej kontaktade (steget Kontakt) på öppna uppdrag där poäng saknas eller matchningen är preliminär."],
   ["bestallning","Kontaktbeställningar","Öppna beställningar i kontaktkön: väntar på utförare eller på ditt godkännande."],
-  ["dialog","Intresserade","Stadie Intresserad: kandidaten har tackat ja till att gå vidare. Inskickat InMail och ansökningar räknas inte."],
+  ["dialog","Intresserade","Steget Har svarat intresserad: kandidaten har tackat ja till att gå vidare. Inskickat InMail och ansökningar räknas inte."],
   ["ansokan","Inkomna att granska","Stadie Ansökt, intresse ej bekräftat. Inte samma sak som intresserad eller inskickad."],
   ["inskickad","Inskickade till kund","Stadie Presenterad, Intervju eller Erbjudande, alltså dokumenterad presentation till kund. Inte beställningar och inte ansökningar."],
 ];
@@ -1019,12 +1019,12 @@ function ovNext(m,k){
 }
 function ovDate(m,k){const o=findOrder(m.roleId,m.candId);const d=k==="bestallning"&&o?o.at:(m.stageAt||m.runAt);return d?fmtDate(d):"";}
 
-// Prioriterad arbetslista: uppdrag med kandidater i stadie Intresserad. Bara dokumenterade fält visas, inget fylls i.
+// Prioriterad arbetslista: uppdrag med kandidater i steget Har svarat intresserad. Bara dokumenterade fält visas, inget fylls i.
 function workListHTML(){
   const ms=ovItems("dialog");
   const by=new Map();for(const m of ms){if(!by.has(m.roleId))by.set(m.roleId,[]);by.get(m.roleId).push(m);}
   const rs=[...by.keys()].map(id=>roles.get(id)).filter(Boolean).sort(refCmp);
-  if(!rs.length)return`<section class="work"><h2>Att bearbeta · intresserade kandidater</h2><p class="mo-sum">Inga kandidater i stadie Intresserad i urvalet.</p></section>`;
+  if(!rs.length)return`<section class="work"><h2>Att bearbeta · intresserade kandidater</h2><p class="mo-sum">Inga kandidater i steget Har svarat intresserad i urvalet.</p></section>`;
   const cand=m=>{const c=cands.get(m.candId)||{};const bits=[];
     if(m.nextStep||m.nextAt)bits.push(`Nästa: ${esc(m.nextStep||"")}${m.nextAt?` <b>${esc(m.nextAt)}</b>`:""}`);
     if(c.cv)bits.push(`<a href="${esc(c.cv)}" target="_blank" rel="noopener">CV ↗</a>`);else if(c.cvOriginalId)bits.push(`<a href="/_blob/${esc(c.cvOriginalId)}" target="_blank" rel="noopener">CV ↗</a>`);
@@ -1047,7 +1047,7 @@ function overviewHTML(){
   blockers.sort((a,b)=>b[0]-a[0]);
   const row=m=>{const r=roles.get(m.roleId);return`<tr><td><b>${esc(m.candName||cands.get(m.candId)?.name||"")}</b></td><td>${esc([r?.ref,r?.title].filter(Boolean).join(" "))}</td><td>${subHTML(m)}</td><td>${esc(ovDate(m,ovPick))}</td><td>${esc(ovNext(m,ovPick))}</td><td><button class="btn light small" type="button" data-openm="${esc(m.id)}">Öppna kandidat</button></td></tr>`;};
   const koNeed=[...koPosts.values()].filter(k=>k.status==="ny"&&koVisible(k)&&!isAutoPost(k)&&!koState(k).approved).length;
-  const TOP=[["dialog","Intresserade att bearbeta","Stadie Intresserad. Ring, samla CV och villkor, förbered presentation."],["ansokan","Inkomna att granska","Stadie Ansökt, intresse ej bekräftat."]];
+  const TOP=[["dialog","Intresserade att bearbeta","Steget Har svarat intresserad. Ring, samla CV och villkor, förbered presentation."],["ansokan","Inkomna att granska","Stadie Ansökt, intresse ej bekräftat."]];
   return`<div class="ov">
     <div><h1>Översikt</h1><p class="ov-counts">${esc(BIZ_LABEL[biz])}: ${esc(countsLine)}</p><div class="meta" style="margin-top:4px"><span>${filters.scope==="aktiva"?"Arkiverade och passerade uppdrag ingår inte":"Arkiverade och passerade uppdrag ingår"} (väljs i uppdragslistan)</span></div></div>
     <div class="ovtop">${TOP.map(([k,l,d])=>`<button type="button" data-ov="${k}" aria-pressed="${ovPick===k}"><b>${ovItems(k).length}</b><span>${esc(l)}</span><small>${esc(d)}</small></button>`).join("")}<button type="button" data-gotoko><b>${koNeed}</b><span>Köposter som väntar på beslut</span><small>Manuella poster med status ny som saknar giltigt Kör. Öppnar Kö.</small></button></div>
@@ -1402,7 +1402,7 @@ function wireRoleHead(r,detail){
 // Process per uppdrag, Filips steg. Bygger bara på befintliga stadier, resultat och kontaktbeställningar, skriver ingenting.
 // Matchad = sökträff före kontakt, aldrig ett slutsteg. Inskickad räknar bara stadierna Presenterad, Intervju och Erbjudande (faktisk presentation till kund).
 // Steg med nummer är huvudflödet. Inkomna ansökningar och Avslutade är sidospår utan nummer.
-const PSTEPS=[["kontakt","Kontakt","Ej kontaktade, kontakt beställd och kontaktade som väntar svar. Åtgärd: Beställ InMail","1"],["inkommet","Inkomna att granska","Ansökningar utan bekräftat intresse, granska först",""],["dialog","Intresserade / Bearbetning","Tackat ja till att gå vidare (stadie Intresserad): ring, samla CV och villkor, förbered presentation, stäm av med kunden","2"],["inskickad","Inskickade till kund","Dokumenterad presentation till kund","3"],["klar","Tillsatta","Klara","4"],["avslut","Avslutade och nej","Ligger kvar i nätverket",""]];
+const PSTEPS=[["kontakt","Kontakt","Ej kontaktade, kontakt beställd och kontaktade som väntar svar. Åtgärd: Beställ InMail","1"],["inkommet","Inkomna att granska","Ansökningar utan bekräftat intresse, granska först",""],["dialog","Intresserade / Bearbetning","Tackat ja till att gå vidare (steget Har svarat intresserad): ring, samla CV och villkor, förbered presentation, stäm av med kunden","2"],["inskickad","Inskickade till kund","Dokumenterad presentation till kund","3"],["klar","Tillsatta","Klara","4"],["avslut","Avslutade och nej","Ligger kvar i nätverket",""]];
 function procOf(m){const st=stageOf(m);if(m.dismissed)return"avslut";if(st==="avslutad")return m.result==="Tillsatt"?"klar":"avslut";if(["presenterad","intervju","erbjudande"].includes(st))return"inskickad";if(st==="intresserad")return"dialog";if(st==="ansokt")return"inkommet";return"kontakt";}
 function subOf(m){
   const st=stageOf(m),c=cands.get(m.candId)||{},o=findOrder(m.roleId,m.candId);
@@ -1416,7 +1416,7 @@ function subOf(m){
       return["Ej kontaktad",""];
     case"inkommet":return["Ansökan, intresse ej bekräftat",""];
     case"dialog":
-      return c.cv||c.cvOriginalId?["Intresserad, CV registrerat","ok"]:["Intresserad, CV ej registrerat i ATS","warn"];
+      return c.cv||c.cvOriginalId?["Har svarat intresserad, CV registrerat","ok"]:["Har svarat intresserad, CV ej registrerat i ATS","warn"];
     case"inskickad":return[STAGE_LABEL[st]||st,"ok"];
     case"klar":return["Tillsatt","ok"];
     default:return[m.dismissed?"Slaskad":(m.result||"Avslutad"),""];
@@ -1482,7 +1482,7 @@ function suggestMove(m,c){
   const t=String(last.text||"").trim();if(!t||NOT_REPLY_RE.test(t)||!REPLY_RE.test(t))return null;
   const when=last.at?fmtDate(last.at):"";const text=`Svar inkommet${when?" "+when:""}: ${t.slice(0,140)}${t.length>140?" …":""}`;
   if(DECLINE_RE.test(t))return{stage:"avslutad",result:"Avböjde själv",label:"Flytta till Avslutad, avböjde själv",text};
-  return{stage:"intresserad",label:"Flytta till Intresserad",text};
+  return{stage:"intresserad",label:"Flytta till Har svarat intresserad",text};
 }
 async function applySuggestedMove(mid,stage,result){
   const m=matches.get(mid);if(!m||stageOf(m)===stage)return;
@@ -1490,7 +1490,7 @@ async function applySuggestedMove(mid,stage,result){
   if(stage==="avslutad"&&result)next.result=result;else delete next.result;
   delete next.dismissed;delete next.dismissedAt;
   const ok=await writeDoc("matches",next);
-  if(ok)toast(stage==="intresserad"?"Flyttad till Intresserad.":"Flyttad till Avslutad, avböjde själv.");
+  if(ok)toast(stage==="intresserad"?"Flyttad till Har svarat intresserad.":"Flyttad till Avslutad, avböjde själv.");
 }
 function focusProfileHTML(m,idx,n){
   const c=cands.get(m.candId)||{id:m.candId,name:m.candName};
