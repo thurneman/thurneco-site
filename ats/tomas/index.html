@@ -575,7 +575,7 @@ const setSync=(m,err)=>{const e=$("#sync");e.textContent=m;e.className=err?"err"
 const TZ="Europe/Stockholm";
 const fmt=iso=>{if(!iso)return"";const d=new Date(iso);return isNaN(d)?esc(iso):d.toLocaleString("sv-SE",{timeZone:TZ,day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});};
 const fmtDay=iso=>{if(!iso)return"";const d=new Date(iso);return isNaN(d)?esc(iso):d.toLocaleDateString("sv-SE",{timeZone:TZ,day:"numeric",month:"short"});};
-const STAGE={matchad:"Matchad",ansokt:"Ansökt",kontaktad:"Kontaktad",intresserad:"Intresserad",presenterad:"Presenterad",intervju:"Intervju",erbjudande:"Erbjudande",avslutad:"Avslutad"};
+const STAGE={matchad:"Matchad",ansokt:"Ansökt",kontaktad:"Kontaktad",intresserad:"Har svarat intresserad",presenterad:"Presenterad",intervju:"Intervju",erbjudande:"Erbjudande",avslutad:"Avslutad"};
 const ARCHIVED=new Set(["utgangen","stoppad","forlorad","tillsatt","vunnen"]);
 const STATUS_LABEL={ny:"Ny",pagar:"Pågår",presenterad:"Presenterad",vunnen:"Vunnen",tillsatt:"Tillsatt",forlorad:"Förlorad",stoppad:"Stoppad",utgangen:"Utgången"};
 const BOLAG={eget:"Eget bolag",anstalld:"Anställd",underkonsult:"Underkonsult"};
@@ -1085,7 +1085,7 @@ function pxMatchOrder(m,c){
     return '<span class="cnote">Kontrollera kandidatvalet för uppdraget innan du beställer InMail.</span>';
   }
   return ordersState==="ok"&&o&&o.status==="angerfrist"?fristHTML(o,key(m)):ordersState!=="ok"?`<button class="btn light small" type="button" disabled>${ordersState==="fel"?"Beställningsstatus kunde inte läsas":"Läser beställningar …"}</button>`
-    :!canWrite||!userId?"":procOf(m)==="kontakt"?`<button class="btn ${blocked?"light":""} small" type="button" data-order="${esc(m.id)}">${blocked?"Visa kontaktstatus":canSelect?"Välj och beställ InMail":"Beställ InMail"}</button>`:"";
+    :!canWrite||!userId?"":procOf(m)==="kontakt"?`<button class="btn ${blocked?"light":""} small" type="button" data-order="${esc(m.id)}">${blocked?"Visa kontaktstatus":canSelect?"Intressant, beställ InMail":"Beställ InMail"}</button>`:"";
 }
 function cardHTML(m,idx,n){
   if(m.egen)return egenCardHTML(m,idx,n);
@@ -1221,7 +1221,7 @@ function pxMayChoose(m){
     && ![m.svar?.tolkning,findOrder(m)?.svarTolkning].includes("negativ") && (!prior?.bedomning || pxOwnCandidate(m)));
 }
 function pxPartnerButtons(m){
-  const kol=kollegaBed(m).map(k=>` <span class="jn-kollega" style="font-size:12px;color:var(--muted)">${esc(k.namn)}: ${k.b==="ja"?"Vald":"Avvisad"}</span>`).join("");
+  const kol=kollegaBed(m).map(k=>` <span class="jn-kollega" style="font-size:12px;color:var(--muted)">${esc(k.namn)}: ${k.b==="ja"?"Intressant":"Inte aktuell"}</span>`).join("");
   return pxPartnerButtonsBas(m)+kol;
 }
 function pxPartnerButtonsBas(m){
@@ -1231,8 +1231,8 @@ function pxPartnerButtonsBas(m){
     return `<button type="button" class="btn light small" data-bed="${esc(m.id)}" data-val="${value}" ${pxSavingChoice.has(m.id)?"disabled":""}>${label}</button>`;
   }
   if(own==="nej")return button("aterstall-nej","Återställ");
-  if(own==="ja")return '<strong class="px-choice-mark">Vald</strong>'+button("aterstall-ja","Ångra val")+button("nej","Avvisa");
-  return button("ja","Välj")+button("nej","Avvisa");
+  if(own==="ja")return '<strong class="px-choice-mark">Intressant</strong>'+button("aterstall-ja","Ångra")+button("nej","Inte aktuell");
+  return button("ja","Intressant")+button("nej","Inte aktuell");
 }
 function pxPairStatus(m){
   if(m.egen)return "Väntar på registrering";
@@ -1240,7 +1240,7 @@ function pxPairStatus(m){
   if(pxClosedPair(m))return m.result==="Tillsatt"?"Tillsatt":"Avslutad eller avvisad";
   if(procOf(m)==="inskickad")return STAGE[stageOf(m)]||"Hos kund";
   if(procOf(m)==="dialog")return "I dialog";
-  if(pxOwnCandidate(m)==="ja")return "Vald för uppdraget";
+  if(pxOwnCandidate(m)==="ja")return "Intressant";
   return STAGE[m.stage]||"Status saknas";
 }
 function pxRolePairs(r){
@@ -2255,9 +2255,10 @@ function pxBestHTML(){
   const rows=(pxBest||[]).filter(x=>x&&roles.has(x.roleId));
   if(!rows.length)return "";
   const rad=x=>{const r=roles.get(x.roleId),n=Number(x.obedomda)||0,ja=Number(x.intressanta)||0;
-    const steg=x.lage==="bedom"?`<b>${n} ${n===1?"kandidat":"kandidater"} att bedöma</b>`
-      :x.lage==="kontakta"?`Alla bedömda, ${ja} Intressant. Nästa steg: skicka InMail eller ring.`
-      :"Alla bedömda, ingen Intressant.";
+    // Per uppdrag: obedömda, Intressant utan InMail och svar som väntar (Filip 30 nov 11.00). Varje kandidat går att kontakta så fort den är Intressant.
+    const uI=Number(x.intressantUtanInmail)||0,sv=Number(x.svarVantar)||0;
+    const delar=[n?`${n} att bedöma`:"",uI?`${uI} Intressant utan InMail`:"",sv?`${sv} ${sv===1?"svar väntar":"svar väntar"}`:""].filter(Boolean);
+    const steg=delar.length?`<b>${delar.join(" · ")}</b>`:"Alla bedömda, ingen Intressant.";
     const knapp=x.lage==="generera"?`<button type="button" class="btn small" data-best-gen="${esc(r.id)}" ${pxBestBusy?"disabled":""}>Generera mer kandidater</button>`
       :`<a class="btn small" href="#uppdrag=${esc(encodeURIComponent(r.id))}" data-openr="${esc(r.id)}" data-step="kontakt">${x.lage==="bedom"?"Bedöm":"Öppna uppdraget"}</a>`;
     return `<article class="px-agenda-card"><div class="px-agenda-meta"><span class="px-agenda-deadline"><i aria-hidden="true"></i>${daysHTML(r)}</span></div>
@@ -3113,7 +3114,7 @@ function openOrder(list){
   if(list.length===1){const m=list[0];const c=cands.get(m.candId)||{name:m.candName};const blocked=blockReason(m,c);const o=findOrder(m);const os=orderStatus(o,m);
     if(blocked){modal("Kontaktstatus",`<dl class="kv"><dt>Kandidat</dt><dd><b>${t(c.name||m.candName||"")}</b></dd><dt>Uppdrag</dt><dd>${t(r.title||"Uppdrag utan titel")}</dd></dl><div class="ordbox ${os&&os.k==="ok"?"ok":"blue"}"><p>${esc(blocked)}</p>${os?`<p><b>${esc(os.t)}</b>${o.at?`, beställt ${fmt(o.at)}`:""}</p>`:""}${o&&o.status==="skickat"&&o.skickadText?`<p>Texten som gick:</p><p style="white-space:pre-wrap">${esc(o.skickadAmne?o.skickadAmne+"\n\n":"")}${esc(o.skickadText)}</p>`:""}</div><div class="acts" style="justify-content:flex-end"><button class="btn light" type="button" data-close>Stäng</button></div>`);return;}}
   const selectFirst=list.length===1 && orderNeedsChoice(list[0]);
-  const orderLabel=selectFirst?"Välj och beställ InMail":"Beställ InMail";
+  const orderLabel=selectFirst?"Intressant, beställ InMail":"Beställ InMail";
   const names=list.map(m=>(cands.get(m.candId)||{}).name||m.candName||"");
   const sugg=list.length===1?suggestQuestion(list[0]):"";
   const {bg}=modal(list.length===1?orderLabel:`Beställ InMail till ${list.length} kandidater`,`<dl class="kv"><dt>Uppdrag</dt><dd>${t(r.title||"Uppdrag utan titel")}</dd><dt>Till</dt><dd>${list.length===1?`<b>${t(names[0])}</b>`:`<ul class="plain">${names.map(n=>`<li>${t(n)}</li>`).join("")}</ul>`}</dd><dt>Text</dt><dd>Kontaktkedjan hanterar meddelandet och eventuella frågor för uppdraget.</dd><dt>Avsändare</dt><dd>Thurnes Recruiter-konto</dd></dl>
@@ -3217,7 +3218,7 @@ async function setBedomning(matchId,val){
   const prev=bed.get(matchId);const now=nowIso();const docId=(prev&&prev._docId)||(matchId+"~"+userId);
   const doc={matchId,roleId:m.roleId,candId:m.candId,bedomning:nv,at:now,av:userId,avNamn:userName,synkad:false};
   bed.set(matchId,{...doc,_docId:docId});renderDetail();
-  try{await db.doc("bedomningar/"+docId).set(doc);setTimeout(pxBestLas,1500);toast(nv==="ja"?"Kandidaten är vald.":nv==="nej"?"Kandidaten ligger under Avslutade och avvisade.":"Ditt val har återställts.");return true;}
+  try{await db.doc("bedomningar/"+docId).set(doc);setTimeout(pxBestLas,1500);toast(nv==="ja"?"Kandidaten är markerad Intressant.":nv==="nej"?"Kandidaten ligger under Avslutade och avvisade.":"Ditt val har återställts.");return true;}
   catch(e){if(prev)bed.set(matchId,prev);else bed.delete(matchId);renderDetail();const rap=await rapporteraFel("bedömning",e,doc);toast("Bedömningen kunde inte sparas ("+(e.code||"fel")+")."+rapportText(rap));}
   finally{pxSavingChoice.delete(matchId);renderDetail();}
 }
