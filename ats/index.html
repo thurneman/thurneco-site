@@ -746,6 +746,16 @@ async function setDeadline(r,iso){
 }
 const prioRank=r=>({"1":1,"2":2,"3":3}[r.prio]||(r.prio==="skip"?9:5));
 const $=s=>document.querySelector(s);
+// Hämta nummer via Talendary (Filips order 30 nov 2026, del 1). Knappen syns bara när telefon saknas. Uppslaget görs av den schemalagda uppgiften inom en timme.
+const nrHamtas=new Set();
+const hamtaNrBtn=c=>c&&c.id?`<button type="button" class="btn light small" data-hamta-nr="${esc(c.id)}" ${nrHamtas.has(c.id)?"disabled":""}>${nrHamtas.has(c.id)?"Numret hämtas …":"Hämta nummer"}</button>`:"";
+document.addEventListener("click",async e=>{const b=e.target.closest?.("[data-hamta-nr]");if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();
+  const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc){toast("Kopplingen saknas.");return;}
+  b.disabled=true;const id=b.dataset.hamtaNr;
+  try{const r=await RT.rpc("telefon_hamta",{p_cand:id});if(r.error){toast("Det gick inte att beställa numret ("+(r.error.code||"fel")+").");b.disabled=false;return;}
+    const d=r.data||{};if(d.lagd){nrHamtas.add(id);b.textContent="Numret hämtas …";}else b.disabled=d.skal==="Numret hämtas redan.";
+    toast(d.text||d.skal||"Klart.");}
+  catch(_){toast("Det gick inte att beställa numret.");b.disabled=false;}},true);
 const toast=msg=>{const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),2600);};
 const setSync=(msg,err)=>{const el=$("#sync");el.textContent=msg;el.className=err?"err":"";};
 
@@ -1480,7 +1490,7 @@ function focusProfileHTML(m,idx,n){
   const cv=c.cv?`<a href="${esc(c.cv)}" target="_blank" rel="noopener">CV ↗</a>`:"";
   const orig=c.cvOriginalId?`<a href="/_blob/${esc(c.cvOriginalId)}" target="_blank" rel="noopener">Original-CV ↗</a>`:"";
   const tpl=c.cvTemplateUrl?`<a href="${esc(c.cvTemplateUrl)}" target="_blank" rel="noopener">CV-mall ↗</a>`:"";
-  const ph=c.phone?`<a href="tel:${esc(c.phone.replace(/\s/g,""))}">${esc(c.phone)}</a>`:"";
+  const ph=c.phone?`<a href="tel:${esc(c.phone.replace(/\s/g,""))}">${esc(c.phone)}</a>`:hamtaNrBtn(c);
   const em=c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:"";
   const others=linksFor(c.id).filter(x=>x.id!==m.id);
   const person=[c.bolagsform?BOLAGSFORM.find(b=>b[0]===c.bolagsform)?.[1]:c.egetBolag===true?"Eget bolag":"",c.timpris?c.timpris+" kr/h":"",c.tillganglig?"Ledig "+c.tillganglig:"",c.source?sourceLabel(c.source):""].filter(Boolean).join(" · ");
@@ -1604,7 +1614,7 @@ function matchRowHTML(m){
   const li=liLink((c&&c.linkedin)||m.linkedin);
   const cv=c&&c.cv?`<a href="${esc(c.cv)}" target="_blank" rel="noopener">CV ↗</a>`:"";
   const orig=c&&c.cvOriginalId?`<a href="/_blob/${esc(c.cvOriginalId)}" target="_blank" rel="noopener">Original-CV ↗</a>`:"";
-  const ph=c&&c.phone?`<a href="tel:${esc(c.phone.replace(/\s/g,""))}">${esc(c.phone)}</a>`:"";
+  const ph=c&&c.phone?`<a href="tel:${esc(c.phone.replace(/\s/g,""))}">${esc(c.phone)}</a>`:c?hamtaNrBtn(c):"";
   const em=c&&c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:"";
   const edit=c?`<a href="#" data-cand="${esc(c.id)}">kort</a>`:"";
   const bin=canWrite?(m.dismissed?`<a href="#" data-restore="${esc(m.id)}">ångra</a>`:`<a href="#" data-dismiss="${esc(m.id)}" title="Lägg i slasken för det här uppdraget">slaska</a>`):"";
@@ -2014,7 +2024,7 @@ function cardHTML(m){
   const st=stageOf(m);
   const li=liLink(c.linkedin);
   const cv=c.cv?`<a href="${esc(c.cv)}" target="_blank" rel="noopener">CV ↗</a>`:"";
-  const ph=c.phone?`<a href="tel:${esc(c.phone.replace(/\s/g,""))}">${esc(c.phone)}</a>`:"";
+  const ph=c.phone?`<a href="tel:${esc(c.phone.replace(/\s/g,""))}">${esc(c.phone)}</a>`:hamtaNrBtn(c);
   const em=c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:"";
   const orig=c.cvOriginalId?`<a href="/_blob/${esc(c.cvOriginalId)}" target="_blank" rel="noopener">Original-CV ↗</a>`:"";
   const tpl=c.cvTemplateUrl?`<a href="${esc(c.cvTemplateUrl)}" target="_blank" rel="noopener">CV-mall ↗</a>`:"";
