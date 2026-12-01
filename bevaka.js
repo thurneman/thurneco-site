@@ -57,6 +57,8 @@
   if(success)new MutationObserver(()=>{if(watching&&!success.hidden)success.querySelector('p').textContent=TEXT.done;}).observe(success,{attributes:true,attributeFilter:['hidden']});
   document.addEventListener('click',event=>{if(event.target.closest('[data-watch]'))openWatch();});
   if(new URLSearchParams(location.search).has('bevaka'))openWatch();
+  // thurneco.se/bevakajobb leder hit med #bevaka: rulla ner till rutan, också efter att listan laddats och flyttat den.
+  if(location.hash==='#bevaka'){const box=document.getElementById('bevaka');if(box){const go=()=>box.scrollIntoView({block:'center'});go();const res=document.getElementById('job-results');let n=0;if(res){const mo=new MutationObserver(()=>{go();if(++n>20)mo.disconnect();});mo.observe(res,{childList:true,subtree:true});setTimeout(()=>mo.disconnect(),8000);}}}
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
