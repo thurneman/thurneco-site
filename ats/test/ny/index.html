@@ -635,7 +635,8 @@ body{font-size:15px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script> <!-- supabase -->
 <script src="config.js"></script> <!-- supabase -->
 <script src="ats-runtime.js"></script> <!-- supabase -->
-<script src="remsa.js?v=rm1201"></script> <!-- remsan på konsultkortet -->
+<script src="remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
+<script src="allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
 <script>
 const STAGES=[["matchad","Matchad"],["ansokt","Ansökt"],["kontaktad","Kontaktad"],["intresserad","Har svarat intresserad"],["presenterad","Presenterad"],["intervju","Intervju"],["erbjudande","Erbjudande"],["avslutad","Avslutad"]];
 const ROLE_STATUS=[["ny","Ny"],["pagar","Pågår"],["presenterad","Presenterad"],["vunnen","Vunnen"],["tillsatt","Tillsatt"],["forlorad","Förlorad"],["stoppad","Stoppad"],["utgangen","Utgången"]];
@@ -1605,7 +1606,7 @@ try{rolesHidden=localStorage.getItem("ats.roles")==="0";}catch{}
 const HI=70;
 const qNorm=()=>query.trim().toLowerCase();
 let sortSteg=false;try{sortSteg=localStorage.getItem("ats-sortsteg")==="1";}catch{}
-const stjSort=ms=>{let l=sortSteg&&window.ATS_REMSA?[...ms].sort((x,y)=>ATS_REMSA.antal(y.candId)-ATS_REMSA.antal(x.candId)):ms;if(window.ATS_REMSA)l=[...l].sort((x,y)=>(ATS_REMSA.lyft(y.candId,y)?1:0)-(ATS_REMSA.lyft(x.candId,x)?1:0));return l;};
+const stjSort=ms=>{let l=sortSteg&&window.ATS_REMSA?[...ms].sort((x,y)=>ATS_REMSA.antal(y.candId)-ATS_REMSA.antal(x.candId)):ms;if(window.ATS_REMSA)l=[...l].sort((x,y)=>(ATS_REMSA.lyft(y.candId,y)?1:0)-(ATS_REMSA.lyft(x.candId,x)?1:0));if(window.ATS_ALLSTAR)l=[...l].sort((x,y)=>(ATS_ALLSTAR.har(y.id)?1:0)-(ATS_ALLSTAR.har(x.id)?1:0));return l;};
 function visibleMatches(ms){const q=qNorm();if(q)return stjSort(ms.filter(m=>(m.candName||cands.get(m.candId)?.name||"").toLowerCase().includes(q)));return stjSort(showAll?ms:ms.filter(m=>m.spets||(m.score??0)>=HI));}
 function hiddenNote(n){return n&&!qNorm()?`<div class="d" style="padding:6px 0 0"><a href="#" data-showall>+${n} med matchning under ${HI} %, visa alla</a></div>`:"";}
 const KANALER=[["inmail","InMail"],["telefon","Telefon"],["mail","Mail"],["mote","Möte"],["linkedin","LinkedIn-meddelande"]];
@@ -1633,7 +1634,7 @@ function matchRowHTML(m){
   const bin=canWrite?(m.dismissed?`<a href="#" data-restore="${esc(m.id)}">ångra</a>`:`<a href="#" data-dismiss="${esc(m.id)}" title="Lägg i slasken för det här uppdraget">slaska</a>`):"";
   const sent=canWrite&&!m.dismissed?`<a href="#" data-sent="${esc(m.id)}" title="Loggar bara, skickar ingenting">registrera manuellt InMail</a>`:"";
   return `<div class="mrow ${m.dismissed?"dismissed":""} ${dlg30(c)?"dlg":""}">${scoreHTML(m.score,m)}<div>
-    <div class="name"><span>${esc(m.candName||(c&&c.name)||"")}</span>${window.ATS_REMSA&&c?ATS_REMSA.html(c.id):""}${m.spets?`<span class="pill p1">Spets${m.spetsRank?" "+m.spetsRank:""}</span>`:""}${m.level?`<span class="pill">${esc(levelLabel(m.level))}</span>`:""}${stageOf(m)!=="matchad"?`<span class="pill">${esc(STAGE_LABEL[stageOf(m)]||stageOf(m))}</span>`:""}${flagHTML(m.praktisktStatus)}${m.dismissed?"":orderHTML(m)}${li}${orig}${cv}${ph}${em}${edit}${sent}${bin}</div>
+    <div class="name"><span>${esc(m.candName||(c&&c.name)||"")}</span>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}${window.ATS_REMSA&&c?ATS_REMSA.html(c.id):""}${m.spets?`<span class="pill p1">Spets${m.spetsRank?" "+m.spetsRank:""}</span>`:""}${m.level?`<span class="pill">${esc(levelLabel(m.level))}</span>`:""}${stageOf(m)!=="matchad"?`<span class="pill">${esc(STAGE_LABEL[stageOf(m)]||stageOf(m))}</span>`:""}${flagHTML(m.praktisktStatus)}${m.dismissed?"":orderHTML(m)}${li}${orig}${cv}${ph}${em}${edit}${sent}${bin}</div>
     ${m.dismissed?`<div class="d"><span><b>Slask:</b> ${esc(roles.get(m.roleId)?.title||m.roleId)}${m.dismissedAt?`, ${fmtDate(m.dismissedAt)}`:""}${m.dismissReason?`. ${esc(m.dismissReason)}`:""}</span></div>`:""}
     <div class="d">
       ${m.saknas&&m.saknas.length?`<span><b>Saknas:</b> ${esc(m.saknas.join(", "))}</span>`:""}
@@ -2057,10 +2058,11 @@ function cardHTML(m){
     m.rekommendation?`<div><b>Rekommendation:</b> ${esc(m.rekommendation)}</div>`:"",
     m.linkNote?`<div><b>Anteckning:</b> ${esc(m.linkNote)}</div>`:"",
     (c.kontakter&&c.kontakter.length)?`<div><b>Kontakt:</b><ul>${c.kontakter.slice(-4).reverse().map(k=>`<li>${fmtDate(k.at)} ${esc(KANALER.find(x=>x[0]===k.kanal)?.[1]||k.kanal||"")}${k.roleId&&roles.get(k.roleId)?`, ${esc(roles.get(k.roleId).ref||roles.get(k.roleId).title)}`:""}${k.text?`: ${esc(k.text)}`:""}</li>`).join("")}</ul></div>`:"",
+    (window.ATS_ALLSTAR&&ATS_ALLSTAR.logg(m.id).length)?`<div><b>All star:</b><ul>${ATS_ALLSTAR.logg(m.id).slice(-4).reverse().map(x=>`<li>${fmtDate(x.at)} ${esc(x.text)}</li>`).join("")}</ul></div>`:"",
     `<div class="src">${m.runAt?`Bedömd ${fmtDate(m.runAt)}`:""}${m.runBy?` av ${esc(m.runBy)}`:""}</div>`
   ].filter(Boolean).join("");
   return `<div class="card" draggable="${canWrite}" data-id="${esc(m.id)}">
-    <div class="n"><span>${esc(c.name||m.candName||"Namnlös")}</span>${m.score!=null?scoreHTML(m.score,m):""}<time>${fmtDate(m.stageAt||m.updatedAt||c.updatedAt||c.createdAt)}</time></div>
+    <div class="n"><span>${esc(c.name||m.candName||"Namnlös")}</span>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}${m.score!=null?scoreHTML(m.score,m):""}<time>${fmtDate(m.stageAt||m.updatedAt||c.updatedAt||c.createdAt)}</time></div>
     ${window.ATS_REMSA?`<div class="l">${ATS_REMSA.html(c.id)}</div>`:""}
     ${tags?`<div class="l">${tags}</div>`:""}
     <div class="l">${rec}${orderHTML(m)}${li}${orig}${tpl}${cv}${ph}${em}${other?`<span class="req">+${other} uppdrag</span>`:""}</div>
@@ -2195,7 +2197,7 @@ function openCandDrawer(c){
     `<div class="row" style="gap:10px"><div class="field" style="flex:1">${F("c-timpris","Timpris (kr)",`<input id="c-timpris" name="timpris" inputmode="numeric" value="${esc(c.timpris||"")}">`).replace(/^<div class="field">|<\/div>$/g,"")}</div><div class="field" style="flex:1">${F("c-tillganglig","Tillgänglig från",`<input id="c-tillganglig" name="tillganglig" placeholder="t.ex. 16 nov, omgående" value="${esc(c.tillganglig||"")}">`).replace(/^<div class="field">|<\/div>$/g,"")}</div></div>`+
     F("c-nasta","Nästa kontakt (datum)",`<input id="c-nasta" name="nastaKontakt" type="date" value="${esc((c.nastaKontakt||"").slice(0,10))}">`)+
     (isNew?F("c-stage","Stadie på vald roll",`<select id="c-stage" name="stage">${STAGES.map(([v,l])=>`<option value="${v}" ${v==="ansokt"?"selected":""}>${l}</option>`).join("")}</select>`):
-      `<div class="field"><label>Uppdrag (${linksFor(c.id).length})</label>${linksFor(c.id).map(m=>{const r=roles.get(m.roleId);return `<div class="row" style="justify-content:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:13px"><a href="#" data-goto="${esc(m.roleId)}">${esc(r?.title||m.roleId)}</a>${m.score!=null?` <span class="score ${scoreClass(m.score)}" style="height:18px;min-width:0;font-size:11px">${m.score} %</span>`:""}${m.result?`<br><span style="color:var(--muted);font-size:12px">${esc(m.result)}</span>`:""}</span><select data-link-stage="${esc(m.id)}" style="width:auto" ${canWrite?"":"disabled"}>${STAGES.map(([v,l])=>`<option value="${v}" ${v===stageOf(m)?"selected":""}>${l}</option>`).join("")}</select></div>`;}).join("")||`<span style="font-size:13px;color:var(--muted)">Inte kopplad till något uppdrag.</span>`}</div>`)+
+      `<div class="field"><label>Uppdrag (${linksFor(c.id).length})</label>${linksFor(c.id).map(m=>{const r=roles.get(m.roleId);return `<div class="row" style="justify-content:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:13px"><a href="#" data-goto="${esc(m.roleId)}">${esc(r?.title||m.roleId)}</a>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}${m.score!=null?` <span class="score ${scoreClass(m.score)}" style="height:18px;min-width:0;font-size:11px">${m.score} %</span>`:""}${m.result?`<br><span style="color:var(--muted);font-size:12px">${esc(m.result)}</span>`:""}</span><select data-link-stage="${esc(m.id)}" style="width:auto" ${canWrite?"":"disabled"}>${STAGES.map(([v,l])=>`<option value="${v}" ${v===stageOf(m)?"selected":""}>${l}</option>`).join("")}</select></div>`;}).join("")||`<span style="font-size:13px;color:var(--muted)">Inte kopplad till något uppdrag.</span>`}</div>`)+
     (isNew?"":`<div class="field"><label>Kontaktlogg (${(c.kontakter||[]).length})</label>${(c.kontakter||[]).slice().reverse().map(k=>`<div style="font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)">${contactHTML(k)}</div>`).join("")||`<span style="font-size:13px;color:var(--muted)">Ingen kontakt registrerad.</span>`}
       <div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap"><select id="k-kanal" style="width:auto">${KANALER.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select><select id="k-role" style="width:auto"><option value="">(inget uppdrag)</option>${linksFor(c.id).map(m=>`<option value="${esc(m.roleId)}" ${m.roleId===selected?"selected":""}>${esc(roles.get(m.roleId)?.ref||roles.get(m.roleId)?.title||m.roleId)}</option>`).join("")}</select><input id="k-text" placeholder="vad gällde det" style="flex:1;min-width:140px"><button class="btn light small" type="button" id="k-add" ${canWrite?"":"disabled"}>Logga</button></div></div>`)+
     F("c-note","Anteckning (personen, följer med mellan uppdrag)",peditHTML({id:"c-note",name:"note",value:c.note||""}))+
@@ -2360,5 +2362,6 @@ window.addEventListener("hashchange",()=>{deepLinkHandled="";applyDeepLink();});
 // Remsan (prov 1 december): sortering på antal steg i uppdragets lista och omritning när stegen ändras.
 document.addEventListener("click",e=>{const a=e.target.closest("[data-sortsteg]");if(!a)return;e.preventDefault();sortSteg=!sortSteg;try{localStorage.setItem("ats-sortsteg",sortSteg?"1":"0");}catch{}render();});
 document.addEventListener("ats-remsa",()=>{try{render();}catch(e){}});
+document.addEventListener("ats-allstar",()=>{try{render();}catch(e){}});
 </script>
 </body></html>

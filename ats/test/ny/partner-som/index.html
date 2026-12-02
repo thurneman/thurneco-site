@@ -563,7 +563,8 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <script src="partner-notiser-ui.js?v=1"></script>
 <script src="config.js"></script> <!-- supabase -->
 <script src="ats-runtime.js?v=tb241124"></script> <!-- supabase -->
-<script src="../remsa.js?v=rm1201"></script> <!-- remsan på konsultkortet -->
+<script src="../remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
+<script src="../allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -828,7 +829,7 @@ function renderKandidat2(d){
   const hot=m=>["dialog","inskickad"].includes(procOf(m));
   const pagar=ls.filter(m=>!pxClosedPair(m)).sort((a,b)=>Number(procOf(b)==="dialog")-Number(procOf(a)==="dialog")||Number(pxOwnCandidate(b)==="ja")-Number(pxOwnCandidate(a)==="ja"));
   const avsl=ls.filter(m=>pxClosedPair(m));
-  const rad=m=>{const r=roles.get(m.roleId);return `<article class="px-role-person"><div class="px-d-row"><h3><button type="button" class="px-role-title" data-openr="${esc(r.id)}">${t(pxRoleName(r))}</button></h3><span class="px-d-state">${esc(pxPairStatus(m))}</span></div><p class="px-d-muted">${t(pxRoleDays(r))} · ${pxRoleCandidates(r).length} matchade</p><div class="px-d-acts"><button type="button" class="btn blue small" data-openm="${esc(m.id)}">Öppna matchkort</button><button type="button" class="btn light small" data-openr="${esc(r.id)}">Öppna uppdrag</button></div></article>`;};
+  const rad=m=>{const r=roles.get(m.roleId);return `<article class="px-role-person"><div class="px-d-row"><h3><button type="button" class="px-role-title" data-openr="${esc(r.id)}">${t(pxRoleName(r))}</button></h3>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div><p class="px-d-muted">${t(pxRoleDays(r))} · ${pxRoleCandidates(r).length} matchade</p><div class="px-d-acts"><button type="button" class="btn blue small" data-openm="${esc(m.id)}">Öppna matchkort</button><button type="button" class="btn light small" data-openr="${esc(r.id)}">Öppna uppdrag</button></div></article>`;};
   // Historik över alla uppdrag personen ligger på i den här vyn. Vyn får bara det som behörigheten släpper igenom.
   const hist=[];const egnaKom=[...comments.values()].filter(q=>q.candId===c.id&&(!q.roleId||pxVisibleDetailRole(q.roleId))&&q.av!=="system");
   for(const k of(c.kontakter||[])){if(!k || (k.roleId && !pxVisibleDetailRole(k.roleId)))continue;const inn=k.riktning==="in"||k.typ==="svar";
@@ -836,6 +837,7 @@ function renderKandidat2(d){
     hist.push({at:k.at,who:inn?"Svar från kandidaten":k.kanal==="kommentar-tomas"?"Kommentar":k.riktning==="ut"?"Skickat till kandidaten":"Kontaktanteckning",kanal:k.kanal==="inmail"?"InMail":k.kanal==="mail"?"Mejl":k.kanal==="telefon"?"Telefon":"",roll:refOf(k.roleId),text:k.text,cls:inn?"in":""});}
   for(const q of egnaKom)hist.push({at:q.at,who:"Din kommentar",kanal:"",roll:refOf(q.roleId),text:q.text,cls:"kom"});
   if(window.ATS_REMSA)ATS_REMSA.logg(c.id).forEach(x=>hist.push({at:x.at,who:"Remsan",kanal:"",roll:"",text:x.text,cls:"kom"}));
+  if(window.ATS_ALLSTAR)for(const m of ls)ATS_ALLSTAR.logg(m.id).forEach(x=>hist.push({at:x.at,who:"All star",kanal:"",roll:refOf(m.roleId),text:x.text,cls:"kom"}));
   for(const q of svarP.values())if(q.candId===c.id&&pxVisibleDetailRole(q.roleId)&&q.status==="bestalld")hist.push({at:q.at,who:"Ditt svar",kanal:"I kö",roll:refOf(q.roleId),text:q.text,cls:"ord"});
   for(const m of ls){const o=findOrder(m);if(o&&o.at)hist.push({at:o.at,who:"InMail beställd",kanal:o.bestallareNamn||"",roll:refOf(m.roleId),text:o.instruktion?"Extra fråga: "+o.instruktion:"",cls:"ord"});}
   hist.sort((a,b)=>{const x=Date.parse(a.at),y=Date.parse(b.at);return(isNaN(x)||isNaN(y))?0:y-x;});
@@ -1154,7 +1156,7 @@ function cardHTML(m,idx,n){
     <div class="flinks">${cfHTML}<button class="tbtn" type="button" data-opencand="${esc(c.id)}">Öppna konsultkortet</button></div>`;
   const panels={profil:pProfil,dialog:pDialog+pNotes};
   return`<article class="fcard px-d-pane" data-id="${esc(m.id)}">
-    ${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
+    ${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
     ${pxReplyLabel(m).startsWith("Olika besked")?'<p class="warn">Kontrollera de motstridiga beskeden i Historik.</p>':svarBox}
     <div class="ftabs" role="tablist" aria-label="Kandidatens uppgifter">${TABS.map(([k,l])=>`<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${tab===k}" tabindex="${tab===k?0:-1}" data-tab="${k}">${l}</button>`).join("")}</div>
     ${TABS.map(([k])=>`<div class="fpanel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}" tabindex="0" ${tab===k?"":"hidden"}>${panels[k]}</div>`).join("")}
@@ -1327,6 +1329,7 @@ function pxRoleRows(r,rows){
   if(!filters.some(x=>x[0]===state.filter))state.filter="aktiva";
   let filtered=rows.filter(filters.find(f=>f[0]===state.filter)[2]);
   if(window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_REMSA.lyft(y.candId,y)?1:0)-(!x.egen&&ATS_REMSA.lyft(x.candId,x)?1:0));
+  if(window.ATS_ALLSTAR)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_ALLSTAR.har(y.id)?1:0)-(!x.egen&&ATS_ALLSTAR.har(x.id)?1:0));
   if(state.steg&&window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(y.egen?0:ATS_REMSA.antal(y.candId))-(x.egen?0:ATS_REMSA.antal(x.candId)));
   pxRoleListState.set(r.id,state);
   const cards=filtered.map(m=>{
@@ -1337,7 +1340,7 @@ function pxRoleRows(r,rows){
     const url=partnerPublicProfileUrl(pending?m.egen:c);
     const linkedin=url?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
     const brief=pending?"":pxPairBrief(r,m,c);
-    return `<article class="px-role-person"><div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
+    return `<article class="px-role-person"><div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
   }).join("");
   const choices=filters.map(([id,label,include])=>`<button type="button" class="tbtn" data-px-filter="${id}" aria-pressed="${state.filter===id}">${label} · ${rows.filter(include).length}</button>`).join("");
   return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}<button type="button" class="tbtn" data-px-sortsteg="${esc(r.id)}" aria-pressed="${!!state.steg}">Sortera på antal steg</button></div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;
@@ -3403,4 +3406,5 @@ async function resolveNames(user){const ids=[...new Set([...comments.values()].m
 // Remsan (prov 1 december): sortering på antal steg i uppdragets kandidatlista och omritning när stegen ändras.
 document.addEventListener("click",e=>{const b=e.target.closest("[data-px-sortsteg]");if(!b)return;e.preventDefault();const id=b.dataset.pxSortsteg;const st=pxRoleListState.get(id)||{filter:"aktiva",page:0};st.steg=!st.steg;pxRoleListState.set(id,st);renderDetail();});
 document.addEventListener("ats-remsa",()=>{try{renderDetail();}catch(e){}});
+document.addEventListener("ats-allstar",()=>{try{renderDetail();}catch(e){}});
 </script>
