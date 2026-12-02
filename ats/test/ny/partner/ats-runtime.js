@@ -415,6 +415,16 @@
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { flowType: "implicit", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
+    // Testvyns spärr (Filip 1 december 14.32, ord 2 december 01.53): det som når utanför databasen är avstängt här.
+    // InMail och kontakt, partnerns svar till kandidat, ping till partnern, hämta telefonnummer, generera kandidater och hemsidans annonser.
+    if (CFG.TESTVY_SPARR) (function (s) {
+      var TAB = { kontaktbestallningar: 1, pingar: 1, partnersvar: 1 };
+      var RPC = /^(telefon_hamta|ats_generera|ats_hemsida_(satt|stang|annons_satt))$/;
+      var stopp = function () { var e = new Error("Avstängt i testvyn. Det här skickar eller hämtar något på riktigt och görs bara i den skarpa vyn."); e.code = "TESTVY"; try { var t = document.getElementById("ats-testvy-stopp"); if (!t) { t = document.createElement("div"); t.id = "ats-testvy-stopp"; t.style.cssText = "position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:99999;background:#7a4b00;color:#fff;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px"; document.body.appendChild(t); } t.textContent = e.message; clearTimeout(t._h); t._h = setTimeout(function () { t.remove(); }, 4000); } catch (x) {} throw e; };
+      var from0 = s.from.bind(s), rpc0 = s.rpc.bind(s);
+      s.from = function (t) { var b = from0(t); if (TAB[t]) ["insert", "update", "upsert", "delete"].forEach(function (m) { b[m] = stopp; }); return b; };
+      s.rpc = function (n, a) { if (RPC.test(n)) stopp(); return rpc0(n, a); };
+    })(sb);
     wireLogin();
     var session = null;
     try { session = (await sb.auth.getSession()).data.session; } catch (e) { session = null; }
