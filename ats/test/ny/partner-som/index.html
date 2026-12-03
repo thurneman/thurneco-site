@@ -565,7 +565,11 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <script src="ats-runtime.js?v=tb241124"></script> <!-- supabase -->
 <script src="../remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
 <script src="../allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
+<script src="../bedomning.js?v=bd1203"></script> <!-- bedömningsraden -->
 <script>
+// Recruiter-länken visas aldrig för partnern (Filips order 1 december 14.20 punkt 8, nattorder 3 december C5). Datat ligger kvar så att Föreslå fungerar.
+const pxRecruiterLank=u=>/linkedin\.com\/talent\//i.test(String(u||""));
+
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // leverantörsnamnet visas aldrig i gränssnittet, datan rörs inte
@@ -878,8 +882,8 @@ function renderKandidat(d){
   const bellM=ls[0]||null;
   d.innerHTML=`<div class="page kand">
     <div class="kand-top"><button class="tbtn" type="button" data-back>‹ ${backView==="uppdrag"?"Uppdraget":"Konsulter"}</button>${bellM?pingHTML("kandidat",bellM):""}</div>
-    <div class="fname"><h1>${t(c.name||"Namnlös")}</h1>${best!=null?`<span class="score ${scoreClass(best)}" title="${esc("Bästa profilmatchning på dina uppdrag.\n"+scoreTitle(ls.find(x=>x.score===best)||{}))}">${best} %</span>`:""}${c.linkedin?`<a href="${esc(c.linkedin)}" target="_blank" rel="noopener" data-ext>LinkedIn ↗</a>`:`<span class="cnote">LinkedIn-länk saknas</span>`}</div>
-    <section class="fsec"><h3>Kontakt</h3><div class="flinks kfg">${cfHTML}</div><div class="flinks kfg"><span class="cf">${CF_EXTRA.filter(x=>x[0]==="linkedin").map(([f,l,ty])=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,ct[f].length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}></label>`).join("")}</span></div></section>
+    <div class="fname"><h1>${t(c.name||"Namnlös")}</h1>${best!=null?`<span class="score ${scoreClass(best)}" title="${esc("Bästa profilmatchning på dina uppdrag.\n"+scoreTitle(ls.find(x=>x.score===best)||{}))}">${best} %</span>`:""}${c.linkedin?(pxRecruiterLank(c.linkedin)?"":`<a href="${esc(c.linkedin)}" target="_blank" rel="noopener" data-ext>LinkedIn ↗</a>`):`<span class="cnote">LinkedIn-länk saknas</span>`}</div>
+    <section class="fsec"><h3>Kontakt</h3><div class="flinks kfg">${cfHTML}</div><div class="flinks kfg"><span class="cf">${CF_EXTRA.filter(x=>x[0]==="linkedin"&&!pxRecruiterLank(ct.linkedin)).map(([f,l,ty])=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,ct[f].length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}></label>`).join("")}</span></div></section>
     <section class="fsec"><h3>Villkor</h3><div class="flinks kfg"><span class="cf">${CF_EXTRA.filter(x=>x[0]!=="linkedin").map(([f,l,ty])=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,ct[f].length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}></label>`).join("")}</span></div></section>
     ${canWrite||ct.anteckning?`<section class="fsec notes"><h3>Din anteckning om kandidaten</h3>${canWrite?`<textarea data-cfnote="${esc(c.id)}" maxlength="4000" placeholder="Till exempel: pratade 10 november, kan börja i januari">${esc(ct.anteckning)}</textarea><div class="acts"><span class="cnote">Sparas när du lämnar fältet${ct.at?", senast ändrat "+fmt(ct.at):""}</span></div>`:`<p class="pre">${esc(ct.anteckning)}</p>`}</section>`:""}
     <section class="fsec"><h3>Profil</h3>${c.note?`<p class="pre">${t(c.note)}</p>`:`<p class="fempty">Ingen profiltext registrerad.</p>`}</section>
@@ -1156,7 +1160,7 @@ function cardHTML(m,idx,n){
     <div class="flinks">${cfHTML}<button class="tbtn" type="button" data-opencand="${esc(c.id)}">Öppna konsultkortet</button></div>`;
   const panels={profil:pProfil,dialog:pDialog+pNotes};
   return`<article class="fcard px-d-pane" data-id="${esc(m.id)}">
-    ${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
+    ${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>`:""}${window.ATS_BED?`<div class="px-bed">${ATS_BED.html(m)}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
     ${pxReplyLabel(m).startsWith("Olika besked")?'<p class="warn">Kontrollera de motstridiga beskeden i Historik.</p>':svarBox}
     <div class="ftabs" role="tablist" aria-label="Kandidatens uppgifter">${TABS.map(([k,l])=>`<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${tab===k}" tabindex="${tab===k?0:-1}" data-tab="${k}">${l}</button>`).join("")}</div>
     ${TABS.map(([k])=>`<div class="fpanel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}" tabindex="0" ${tab===k?"":"hidden"}>${panels[k]}</div>`).join("")}
@@ -1338,9 +1342,9 @@ function pxRoleRows(r,rows){
     const link=pending?'data-px-own':'data-openm';
     const name=`<button class="tbtn px-match-name" type="button" ${link}="${esc(m.id)}">${t(label||"Namn saknas")}</button>`;
     const url=partnerPublicProfileUrl(pending?m.egen:c);
-    const linkedin=url?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
+    const linkedin=url&&!pxRecruiterLank(url)?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
     const brief=pending?"":pxPairBrief(r,m,c);
-    return `<article class="px-role-person"><div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
+    return `<article class="px-role-person"><div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
   }).join("");
   const choices=filters.map(([id,label,include])=>`<button type="button" class="tbtn" data-px-filter="${id}" aria-pressed="${state.filter===id}">${label} · ${rows.filter(include).length}</button>`).join("");
   return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}<button type="button" class="tbtn" data-px-sortsteg="${esc(r.id)}" aria-pressed="${!!state.steg}">Sortera på antal steg</button></div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;

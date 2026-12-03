@@ -637,6 +637,7 @@ body{font-size:15px}
 <script src="ats-runtime.js"></script> <!-- supabase -->
 <script src="remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
 <script src="allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
+<script src="bedomning.js?v=bd1203"></script> <!-- bedömningsraden -->
 <script>
 const STAGES=[["matchad","Matchad"],["ansokt","Ansökt"],["kontaktad","Kontaktad"],["intresserad","Har svarat intresserad"],["presenterad","Presenterad"],["intervju","Intervju"],["erbjudande","Erbjudande"],["avslutad","Avslutad"]];
 const ROLE_STATUS=[["ny","Ny"],["pagar","Pågår"],["presenterad","Presenterad"],["vunnen","Vunnen"],["tillsatt","Tillsatt"],["forlorad","Förlorad"],["stoppad","Stoppad"],["utgangen","Utgången"]];
@@ -1634,7 +1635,7 @@ function matchRowHTML(m){
   const bin=canWrite?(m.dismissed?`<a href="#" data-restore="${esc(m.id)}">ångra</a>`:`<a href="#" data-dismiss="${esc(m.id)}" title="Lägg i slasken för det här uppdraget">slaska</a>`):"";
   const sent=canWrite&&!m.dismissed?`<a href="#" data-sent="${esc(m.id)}" title="Loggar bara, skickar ingenting">registrera manuellt InMail</a>`:"";
   return `<div class="mrow ${m.dismissed?"dismissed":""} ${dlg30(c)?"dlg":""}">${scoreHTML(m.score,m)}<div>
-    <div class="name"><span>${esc(m.candName||(c&&c.name)||"")}</span>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}${window.ATS_REMSA&&c?ATS_REMSA.html(c.id):""}${m.spets?`<span class="pill p1">Spets${m.spetsRank?" "+m.spetsRank:""}</span>`:""}${m.level?`<span class="pill">${esc(levelLabel(m.level))}</span>`:""}${stageOf(m)!=="matchad"?`<span class="pill">${esc(STAGE_LABEL[stageOf(m)]||stageOf(m))}</span>`:""}${flagHTML(m.praktisktStatus)}${m.dismissed?"":orderHTML(m)}${li}${orig}${cv}${ph}${em}${edit}${sent}${bin}</div>
+    <div class="name"><span>${esc(m.candName||(c&&c.name)||"")}</span>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}${window.ATS_BED?ATS_BED.html(m):""}${window.ATS_REMSA&&c?ATS_REMSA.html(c.id):""}${m.spets?`<span class="pill p1">Spets${m.spetsRank?" "+m.spetsRank:""}</span>`:""}${m.level?`<span class="pill">${esc(levelLabel(m.level))}</span>`:""}${stageOf(m)!=="matchad"?`<span class="pill">${esc(STAGE_LABEL[stageOf(m)]||stageOf(m))}</span>`:""}${flagHTML(m.praktisktStatus)}${m.dismissed?"":orderHTML(m)}${li}${orig}${cv}${ph}${em}${edit}${sent}${bin}</div>
     ${m.dismissed?`<div class="d"><span><b>Slask:</b> ${esc(roles.get(m.roleId)?.title||m.roleId)}${m.dismissedAt?`, ${fmtDate(m.dismissedAt)}`:""}${m.dismissReason?`. ${esc(m.dismissReason)}`:""}</span></div>`:""}
     <div class="d">
       ${m.saknas&&m.saknas.length?`<span><b>Saknas:</b> ${esc(m.saknas.join(", "))}</span>`:""}
@@ -2064,7 +2065,7 @@ function cardHTML(m){
   return `<div class="card" draggable="${canWrite}" data-id="${esc(m.id)}">
     <div class="n"><span>${esc(c.name||m.candName||"Namnlös")}</span>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}${m.score!=null?scoreHTML(m.score,m):""}<time>${fmtDate(m.stageAt||m.updatedAt||c.updatedAt||c.createdAt)}</time></div>
     ${window.ATS_REMSA?`<div class="l">${ATS_REMSA.html(c.id)}</div>`:""}
-    ${tags?`<div class="l">${tags}</div>`:""}
+    ${window.ATS_BED?`<div class="l">${ATS_BED.html(m)}</div>`:""}${tags?`<div class="l">${tags}</div>`:""}
     <div class="l">${rec}${orderHTML(m)}${li}${orig}${tpl}${cv}${ph}${em}${other?`<span class="req">+${other} uppdrag</span>`:""}</div>
     ${person?`<div class="src">${esc(person)}</div>`:""}
     ${det?`<div class="det">${det}</div>`:""}
