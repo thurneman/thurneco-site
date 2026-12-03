@@ -839,7 +839,7 @@ function renderKandidat2(d){
   for(const k of(c.kontakter||[])){if(!k || (k.roleId && !pxVisibleDetailRole(k.roleId)))continue;const inn=k.riktning==="in"||k.typ==="svar";
     if(k.kanal==="kommentar-tomas"&&egnaKom.some(q=>q.text&&String(k.text||"").includes(q.text)))continue;
     hist.push({at:k.at,who:inn?"Svar från kandidaten":k.kanal==="kommentar-tomas"?"Kommentar":k.riktning==="ut"?"Skickat till kandidaten":"Kontaktanteckning",kanal:k.kanal==="inmail"?"InMail":k.kanal==="mail"?"Mejl":k.kanal==="telefon"?"Telefon":"",roll:refOf(k.roleId),text:k.text,cls:inn?"in":""});}
-  for(const q of egnaKom)hist.push({at:q.at,who:"Din kommentar",kanal:"",roll:refOf(q.roleId),text:q.text,cls:"kom"});
+  for(const q of egnaKom)hist.push({at:q.at,who:(q.av===userId||!q.namn)?"Din kommentar":String(q.namn).trim().split(/\s+/)[0],kanal:"",roll:refOf(q.roleId),text:q.text,cls:"kom"});
   if(window.ATS_REMSA)ATS_REMSA.logg(c.id).forEach(x=>hist.push({at:x.at,who:"Remsan",kanal:"",roll:"",text:x.text,cls:"kom"}));
   if(window.ATS_ALLSTAR)for(const m of ls)ATS_ALLSTAR.logg(m.id).forEach(x=>hist.push({at:x.at,who:"All star",kanal:"",roll:refOf(m.roleId),text:x.text,cls:"kom"}));
   for(const q of svarP.values())if(q.candId===c.id&&pxVisibleDetailRole(q.roleId)&&q.status==="bestalld")hist.push({at:q.at,who:"Ditt svar",kanal:"I kö",roll:refOf(q.roleId),text:q.text,cls:"ord"});
@@ -3284,6 +3284,11 @@ async function addComment(m,extra){
   const id=m.id+"__"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   try{await db.doc("kommentarer/"+id).set({matchId:m.id,roleId:m.roleId,candId:m.candId,av:userId,namn:userName||"Partner",at:nowIso(),synkad:false,...extra});
     const back=await db.doc("kommentarer/"+id).get();if(!back.exists){commentErr[m.id]="Kommentaren kunde inte bekräftas vid återläsning. Texten ligger kvar.";return false;}
+    const pxTxt=String((extra&&extra.text)||"");
+    if(/(^|[\s(])@[\p{L}\d_-]{2,30}/u.test(pxTxt)){   // chatten 3 december: @namn plingar
+      try{const r=roles.get(m.roleId);await db.doc("pingar/ping_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)).set({nyckel:"kommentar:"+id,typ:"kommentar",roleId:m.roleId||"",ref:r?.ref||"",rollTitel:r?.title||"",matchId:m.id,candId:m.candId||"",candName:cands.get(m.candId)?.name||m.candName||"",kommentarId:id,kommentarText:pxTxt.slice(0,300),fran:userId,franNamn:userName||"partnern",riktning:"till-filip",vy:"ats-tomas",at:nowIso(),status:"ny"});toast("Plingat.");}
+      catch(e){toast("Kommentaren är sparad, men plinget gick inte iväg.");}
+    }
     return true;}
   catch(e){commentErr[m.id]=`Kommentaren sparades inte (${e.code||"fel"}). Texten ligger kvar, försök igen.`;return false;}
 }
