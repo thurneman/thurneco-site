@@ -1,6 +1,6 @@
 /* Bevaka jobb: kandidaten lämnar sin mejladress och hörs av när något passar.
    Återanvänder dialogen i contact.js (rörs inte) och transporten i contact-transport.js.
-   Länken /lediga-jobb/?bevaka=1 öppnar rutan direkt. Inga personuppgifter läggs i adressen. */
+   Länken /lediga-jobb/?bevaka=1 öppnar rutan direkt, /lediga-jobb/?typ=konsult&bevaka=1 med konsultuppdrag förvalt. Inga personuppgifter läggs i adressen. */
 (()=>{
  const TEXT={
   title:'Bevaka jobb',
@@ -17,7 +17,9 @@
 
  function openWatch(){
   const api=window.ThurneContact;if(!api)return;
-  const tab=document.querySelector('.career-tab[aria-selected="true"]')?.dataset.type;
+  /* ?typ=konsult eller ?typ=anstallning i adressen väljer intresset i förväg (Filips beslut 4 december 2026), annars fliken som är vald. */
+  const typ=new URLSearchParams(location.search).get('typ');
+  const tab=typ==='konsult'?'consulting':typ==='anstallning'?'recruitment':document.querySelector('.career-tab[aria-selected="true"]')?.dataset.type;
   window.ThurneWatch={intresse:tab==='consulting'?'Konsultuppdrag':tab==='recruitment'?'Anställning':''};
   /* Ett sammanhang krävs för att contact.js ska skicka med LinkedIn och bilagor. Transporten känner igen id:t. */
   api.open({job:{id:'bevakning',title:'Bevakning av jobb',type:'watch'}});
