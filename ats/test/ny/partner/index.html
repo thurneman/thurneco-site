@@ -562,7 +562,8 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <script src="partner-notiser.js?v=1"></script>
 <script src="partner-notiser-ui.js?v=1"></script>
 <script src="config.js"></script> <!-- supabase -->
-<script src="ats-runtime.js?v=tb241124"></script> <!-- supabase -->
+<script src="ats-runtime.js?v=sk1204"></script> <!-- supabase -->
+<style>.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
 <script src="../remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
 <script src="../allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
 <script src="../bedomning.js?v=bd1203"></script> <!-- bedömningsraden -->
@@ -1160,7 +1161,7 @@ function cardHTML(m,idx,n){
     <div class="flinks">${cfHTML}<button class="tbtn" type="button" data-opencand="${esc(c.id)}">Öppna konsultkortet</button></div>`;
   const panels={profil:pProfil,dialog:pDialog+pNotes};
   return`<article class="fcard px-d-pane" data-id="${esc(m.id)}">
-    ${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>`:""}${window.ATS_BED?`<div class="px-bed">${ATS_BED.html(m)}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
+    ${pxSkallkravRadHTML(m)}${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>`:""}${window.ATS_BED?`<div class="px-bed">${ATS_BED.html(m)}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
     ${pxReplyLabel(m).startsWith("Olika besked")?'<p class="warn">Kontrollera de motstridiga beskeden i Historik.</p>':svarBox}
     <div class="ftabs" role="tablist" aria-label="Kandidatens uppgifter">${TABS.map(([k,l])=>`<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${tab===k}" tabindex="${tab===k?0:-1}" data-tab="${k}">${l}</button>`).join("")}</div>
     ${TABS.map(([k])=>`<div class="fpanel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}" tabindex="0" ${tab===k?"":"hidden"}>${panels[k]}</div>`).join("")}
@@ -1332,19 +1333,22 @@ function pxRoleRows(r,rows){
   ];
   if(!filters.some(x=>x[0]===state.filter))state.filter="aktiva";
   let filtered=rows.filter(filters.find(f=>f[0]===state.filter)[2]);
+  const skPoang=m=>{const l=m.egen?null:pxSkallkravLage(m);return l?l.belagda*100+l.delvis*10-l.saknas:-1;};
+  filtered=[...filtered].sort((x,y)=>skPoang(y)-skPoang(x));
   if(window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_REMSA.lyft(y.candId,y)?1:0)-(!x.egen&&ATS_REMSA.lyft(x.candId,x)?1:0));
   if(window.ATS_ALLSTAR)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_ALLSTAR.har(y.id)?1:0)-(!x.egen&&ATS_ALLSTAR.har(x.id)?1:0));
   if(state.steg&&window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(y.egen?0:ATS_REMSA.antal(y.candId))-(x.egen?0:ATS_REMSA.antal(x.candId)));
   pxRoleListState.set(r.id,state);
   const cards=filtered.map(m=>{
     const c=cands.get(m.candId),pending=!!m.egen;
+    const skRad=pending?"":(()=>{const l=pxSkallkravLage(m);return l?`<p class="px-sk-rad small ${l.belagda===l.antal?"ok":l.saknas?"bad":""}">${t(l.belagda+" av "+l.antal+" skallkrav belagda"+(l.saknas?", saknas "+l.saknas:"")+(l.delvis?", delvis "+l.delvis:""))}</p>`:"";})();
     const label=pending?m.candName:c?.name||m.candName;
     const link=pending?'data-px-own':'data-openm';
     const name=`<button class="tbtn px-match-name" type="button" ${link}="${esc(m.id)}">${t(label||"Namn saknas")}</button>`;
     const url=partnerPublicProfileUrl(pending?m.egen:c);
     const linkedin=url&&!pxRecruiterLank(url)?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
     const brief=pending?"":pxPairBrief(r,m,c);
-    return `<article class="px-role-person"><div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
+    return `<article class="px-role-person">${skRad}<div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
   }).join("");
   const choices=filters.map(([id,label,include])=>`<button type="button" class="tbtn" data-px-filter="${id}" aria-pressed="${state.filter===id}">${label} · ${rows.filter(include).length}</button>`).join("");
   return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}<button type="button" class="tbtn" data-px-sortsteg="${esc(r.id)}" aria-pressed="${!!state.steg}">Sortera på antal steg</button></div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;
@@ -1428,8 +1432,28 @@ function pxCanNote(m){
   return Boolean(pxNoteVersion(roles.get(m.roleId))!==undefined && pxCommentsReady && db && canWrite && userId && arbetsdagActor===userId && !window.ATS_RUNTIME?.visaSom?.()
     && matches.get(m.id)===m && cands.has(m.candId) && pxVisibleDetailRole(m.roleId) && !hiddenRole(roles.get(m.roleId)) && !pxClosedPair(m));
 }
+// Skallkrav per matchning ur databasen (matches.extra.skallkrav, Filips beslut 4 december 2026): belagt, delvis, saknas eller okänt per krav.
+const PX_SK_STATUS={belagt:"Belagt",delvis:"Delvis",saknas:"Saknas",okant:"Okänt"};
+function pxSkallkrav(match){const k=match?.skallkrav?.krav;return Array.isArray(k)&&k.length?k:null;}
+function pxSkallkravLage(match){
+  const k=pxSkallkrav(match);if(!k)return null;
+  const n=s=>k.filter(x=>x.status===s).length;
+  const kort=x=>oneLine(x.krav,60);
+  const parts=[];
+  if(n("delvis"))parts.push("delvis: "+k.filter(x=>x.status==="delvis").map(kort).join("; "));
+  if(n("saknas"))parts.push("saknas: "+k.filter(x=>x.status==="saknas").map(kort).join("; "));
+  if(n("okant"))parts.push("okänt: "+n("okant"));
+  return {antal:k.length,belagda:n("belagt"),delvis:n("delvis"),saknas:n("saknas"),okanda:n("okant"),at:match.skallkrav.at,av:match.skallkrav.av,
+    rad:n("belagt")+" av "+k.length+" skallkrav belagda"+(parts.length?", "+parts.join(", "):"")};
+}
+function pxSkallkravRadHTML(match){const l=pxSkallkravLage(match);if(!l)return "";const cls=l.belagda===l.antal?"ok":l.saknas?"bad":"";return `<p class="px-sk-rad ${cls}"><b>${t(l.rad)}</b>${l.at?` <small class="px-d-muted">· bedömt ${esc(fmt(l.at))}${l.av?" av "+t(l.av):""}</small>`:""}</p>`;}
 function pxRequirementRows(role, match){
   if(!role || match.roleId!==role.id)return [];
+  const dbRows=pxSkallkrav(match);
+  if(dbRows){
+    const notes=pxCommentsReady?pxCallNotes(match):[];
+    return dbRows.map(x=>{const label=String(x.krav||"");const spoken=notes.filter(q=>q.kravSamtal.krav===label);let status=PX_SK_STATUS[x.status]||"Okänt";if(spoken.length&&status!=="Belagt")status="Bekräftat i samtal";return {label,status,spoken,belagg:x.belagg||""};});
+  }
   const assessment=pxAssessment(match);
   const notes=pxCommentsReady?pxCallNotes(match):[];
   const keys=items=>new Set(items.map(pxRequirementKey));
@@ -1452,6 +1476,7 @@ function pxRequirementCount(rows){
   return rows.filter(row=>row.status==="Belagt" || row.status==="Bekräftat i samtal").length;
 }
 function pxRequirementSummary(role, match){
+  if(pxSkallkrav(match)){const l=pxSkallkravLage(match);return `<div class="px-evidence"><meter min="0" max="${l.antal}" value="${l.belagda}" aria-label="Skallkrav belagda">${l.belagda} av ${l.antal}</meter><span>${t(l.rad)}</span></div>`;}
   const rows=pxRequirementRows(role,match);
   if(!rows.length)return pxExplicitZero(role.brief)?'<p class="px-d-muted">0 skallkrav enligt uppdragstexten.</p>':'<p class="px-d-muted">Skallkravens täckning är oklar.</p>';
   const n=pxRequirementCount(rows);
@@ -1475,13 +1500,16 @@ function pxRequirementChecklist(role,match){
   const heading='<h4>Skallkrav i uppdragstexten</h4>';
   const rows=pxRequirementRows(role,match);
   if(!rows.length)return '<section class="px-req-check">'+heading+(pxExplicitZero(role.brief)?'<p>0 skallkrav enligt uppdragstexten.</p>':'<p>Kravlistan är oklar. Läs uppdragstexten nedan.</p>')+'</section>';
+  const item_belagg=label=>(rows.find(r=>r.label===label)||{}).belagg||"";
   function list(items){
     const html=items.map(({label,status,spoken})=>{
       const ok=status==="Belagt" || status==="Bekräftat i samtal";
       const own=spoken.some(q=>q.av===userId);
       const button=pxCallButton(match,label,own);
       const sources=spoken.map(q=>`<small class="px-call-source">${t(q.namn||"Partner")} · ${esc(fmt(q.at))} · ${t(q.kravSamtal.kalla)}</small>`).join("");
-      return '<li class="px-req-row"><span class="px-req-mark'+(ok?' is-confirmed':'')+'" aria-hidden="true">'+(ok?'✓':status==="Motstridiga besked"?'!':'·')+'</span><span>'+t(label)+' <small class="px-d-muted">· '+status+'</small>'+sources+button+'</span></li>';
+      const mark=ok?'✓':status==="Delvis"?'½':status==="Saknas"||status==="Saknas enligt bedömningen"?'✗':status==="Motstridiga besked"?'!':'·';
+      const belagg=items===rows&&item_belagg(label)?`<small class="px-d-muted"> · ${t(item_belagg(label))}</small>`:"";
+      return '<li class="px-req-row px-req-'+esc(status.toLowerCase().replace(/[^a-z]/g,""))+'"><span class="px-req-mark'+(ok?' is-confirmed':'')+'" aria-hidden="true">'+mark+'</span><span>'+t(label)+' <small class="px-d-muted">· '+status+'</small>'+belagg+sources+button+'</span></li>';
     });
     return '<ul class="px-req-list">'+html.join("")+'</ul>';
   }
@@ -1550,7 +1578,8 @@ function pxSubmissionPanel(r,m,c){
     ${pxProof(m)}<p class="px-d-muted">Bedömarens formuleringar räknas som kravbelägg när de motsvarar ett listat krav ordagrant. Bedömningens kravversion framgår inte.</p>
     <dl class="px-d-facts"><div><dt>CV</dt><dd>${evidence}</dd></div><div><dt>Bolagsform</dt><dd>${value(BOLAG[form]||form)}</dd></div>
     ${ct.timpris?`<div><dt>Timpris på konsultkortet</dt><dd>${t(ct.timpris)}</dd></div>`:pxRequestsRate(r)?'<div><dt>Timpris för uppdraget</dt><dd>Efterfrågat. Uppgift saknas.</dd></div>':""}
-    <div><dt>Kandidatens OK för uppdraget</dt><dd>Kontrollera konsultens uttryckliga besked i Historik.</dd></div>
+    <div><dt>Kandidatens OK för uppdraget</dt><dd>${m.kandidatOk&&!m.kandidatOk.aterkallatAt?`Ja, ${t(m.kandidatOk.kalla||"registrerat")}${m.kandidatOk.at?" "+esc(fmt(m.kandidatOk.at)):""}${m.kandidatOk.ref?` (${t(oneLine(m.kandidatOk.ref,60))})`:""}`:m.kandidatOk?.aterkallatAt?`Återkallat ${esc(fmt(m.kandidatOk.aterkallatAt))}, ${t(m.kandidatOk.aterkallatKalla||"")}`:"Kontrollera konsultens uttryckliga besked i Historik."}</dd></div>
+    ${m.cvHamtat?`<div><dt>CV hämtat</dt><dd>${esc(fmt(m.cvHamtat.at))} via ${t(m.cvHamtat.kalla||"")}</dd></div>`:""}
     ${ct.tillganglig||c.tillganglig?`<div><dt>Tillgänglighet</dt><dd>${t(ct.tillganglig||c.tillganglig)}</dd></div>`:""}
     ${m.praktiskt?`<div><dt>Villkor för uppdraget</dt><dd>${t(m.praktiskt)}</dd></div>`:""}</dl></details>`;
 }

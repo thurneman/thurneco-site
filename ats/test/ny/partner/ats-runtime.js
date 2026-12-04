@@ -166,7 +166,7 @@
       "belagt:jl:belagt saknas:jl:saknas verifiera:jl:verifiera praktiskt:t:praktiskt praktisktStatus:t:praktiskt_status " +
       "rekommendation:t:rekommendation dismissed:b:dismissed preliminar:b:preliminar spets:b:spets svar:j:svar kalibrering:t:kalibrering " +
       "kundsvar:j:kundsvar partnerBedomning:j:partner_bedomning recruiterSpeglat:j:recruiter_speglat source:t:source runAt:ts:run_at " +
-      "runBy:t:run_by createdAt:ts:created_at updatedAt:ts:updated_at"),
+      "runBy:t:run_by skallkrav:j:skallkrav kandidatOk:j:kandidat_ok cvHamtat:j:cv_hamtat createdAt:ts:created_at updatedAt:ts:updated_at"),
     ko: M("chatt:t:chatt typ:t:typ prio:t:prio status:t:status roleIds:a:role_ids go:t:go prompt:t:prompt resultat:t:resultat " +
       "utkast:j:utkast delar:j:delar bestallningar:j:bestallningar sourceMailId:t:source_mail_id batchId:t:batch_id " +
       "skapadAt:ts:skapad_at skapadAv:t:skapad_av klarAt:ts:klar_at createdAt:ts:created_at updatedAt:ts:updated_at"),
