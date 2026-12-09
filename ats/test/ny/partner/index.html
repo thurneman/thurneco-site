@@ -563,7 +563,7 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <script src="partner-notiser-ui.js?v=1"></script>
 <script src="config.js"></script> <!-- supabase -->
 <script src="ats-runtime.js?v=sk1204"></script> <!-- supabase -->
-<style>.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
+<style>.px-prof{margin:2px 0 6px;font-size:14px;line-height:1.4}.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
 <script src="../remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
 <script src="../allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
 <script src="../bedomning.js?v=bd1203"></script> <!-- bedömningsraden -->
@@ -1288,10 +1288,11 @@ function pxPairBrief(r,m,c,card=false){
   }
   for(const note of notes.evidence){
     const key=pxRequirementKey(note);
-    if(!known.has(key) && !disputed.has(key))point("Bedömaren anger",note);
+    if(!known.has(key) && !disputed.has(key))point("",note);
   }
-  const reasons=points.length?points.map(([label,value])=>`<p><strong>${label}</strong> · ${t(oneLine(value,110))}</p>`).join(""):"";
-  const meter=pxRequirementSummary(r,m);
+  const reasons=points.length?points.map(([label,value])=>`<p>${label?`<strong>${label}</strong> · `:""}${t(pxHel(value,400))}</p>`).join(""):""; // hela belägget, ingen etikett om bedömaren (Filip 9 dec 2026)
+  const meter0=pxRequirementSummary(r,m);
+  const meter=!card&&/Underlag för bedömning saknas|behöver kopplas till rätt skallkrav/.test(meter0)?"":meter0;
   const title=card?"<h3>Inför presentation</h3>":"";
   const frame=body=>'<section class="px-pair-brief" aria-label="Inför presentation">'+title+meter+reasons+body+'</section>';
   if(pxClosedPair(m) || procOf(m)==="inskickad")return frame("");
@@ -1320,12 +1321,20 @@ function pxPairBrief(r,m,c,card=false){
   task(label,action);
   return frame(tasks.length?'<div class="px-to-complete"><strong>Kvar inför presentation</strong><ul>'+tasks.join("")+'</ul></div>':"");
 }
+// Profilraden under namnet i listan: vad personen gör nu, ur kandidatens profiltext (Filip 9 dec 2026).
+const pxHel=(s,n)=>{const x=String(s||"").replace(/\s+/g," ").trim();return x.length>n?x.slice(0,n-1)+"…":x;}; // hela texten, inte bara första meningen
+function pxProfilRad(c){
+  let s=String(c?.note||"").trim();if(!s)return "";
+  const n=String(c.name||"").trim();
+  if(n&&s.toLocaleLowerCase("sv").startsWith(n.toLocaleLowerCase("sv")+":"))s=s.slice(n.length+1).trim();
+  return s?'<p class="px-prof">'+t(pxHel(s,300))+'</p>':"";
+}
 function pxLastContact(c,m){
   const o=findOrder(m),reply=replyOf(m,o);
   const dates=roleContacts(c,m).filter(k=>DLG_K.has(k.kanal)).map(k=>k.at);
   dates.push(o?.kvittens,reply?.at);
   const latest=dates.map(d=>Date.parse(d)).filter(n=>Number.isFinite(n)&&n<=Date.now()).sort((a,b)=>b-a)[0];
-  return '<p class="px-d-muted">Senaste registrerade kontakt · '+(latest?fmt(new Date(latest).toISOString()):"Datum saknas")+'</p>';
+  return latest?'<p class="px-d-muted">Senaste kontakt · '+fmt(new Date(latest).toISOString())+'</p>':""; // tom rad när ingen kontakt finns (Filip 9 dec 2026)
 }
 function pxRoleRows(r,rows){
   const state=pxRoleListState.get(r.id)||{filter:"aktiva",page:0};
@@ -1350,7 +1359,7 @@ function pxRoleRows(r,rows){
     const url=partnerPublicProfileUrl(pending?m.egen:c);
     const linkedin=url&&!pxRecruiterLank(url)?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
     const brief=pending?"":pxPairBrief(r,m,c);
-    return `<article class="px-role-person">${skRad}<div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
+    return `<article class="px-role-person">${skRad}<div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxProfilRad(c)}${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
   }).join("");
   const choices=filters.map(([id,label,include])=>`<button type="button" class="tbtn" data-px-filter="${id}" aria-pressed="${state.filter===id}">${label} · ${rows.filter(include).length}</button>`).join("");
   return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}<button type="button" class="tbtn" data-px-sortsteg="${esc(r.id)}" aria-pressed="${!!state.steg}">Sortera på antal steg</button></div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;
