@@ -563,7 +563,7 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <script src="partner-notiser-ui.js?v=1"></script>
 <script src="config.js"></script> <!-- supabase -->
 <script src="ats-runtime.js?v=sk1204"></script> <!-- supabase -->
-<style>.px-prof{margin:2px 0 6px;font-size:14px;line-height:1.4}.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
+<style>.px-kr-wrap{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 8px}.px-kr{display:inline-flex;gap:3px}.px-kr i{width:22px;height:8px;border-radius:4px;background:#3a4856;display:inline-block}.px-kr i.px-kr-ok{background:#2e9e5b}.px-kr i.px-kr-del{background:#d4a017}.px-kr i.px-kr-nej{background:#c0392b}.px-kr-n{font-size:12px;color:var(--muted,#9aa)}.px-hyg{font-size:12px;border:1px solid #3a4856;border-radius:999px;padding:1px 8px;color:var(--muted,#9aa);white-space:nowrap}.px-hyg.on{border-color:#2e9e5b;color:#2e9e5b}.px-prof{margin:2px 0 6px;font-size:14px;line-height:1.4}.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
 <script src="../remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
 <script src="../allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
 <script src="../bedomning.js?v=bd1203"></script> <!-- bedömningsraden -->
@@ -857,7 +857,7 @@ function renderKandidat2(d){
   d.innerHTML=`<div class="page kand kand2 px-consult-detail">
    <div class="kmain">
     <button class="tbtn" type="button" data-back>‹ ${backView==="matchning"?"Till matchkortet":backView==="rollkort"||backView==="uppdrag"?"Till uppdraget":"Tillbaka"}</button>
-    <section class="px-d-pane px-person-hero"><span class="px-d-kind">Konsultkort</span><h1>${t(c.name||"Namn saknas")}</h1>${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}</div>`:""}${partnerPublicProfileUrl(c)?`<a href="${esc(partnerPublicProfileUrl(c))}" data-ext target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>`:""}${lead?`<p>${t(lead)}</p>`:""}</section>
+    <section class="px-d-pane px-person-hero"><span class="px-d-kind">Konsultkort</span><h1>${t(c.name||"Namn saknas")}</h1><div class="px-remsa">${pxHygien(c,null)}</div>${partnerPublicProfileUrl(c)?`<a href="${esc(partnerPublicProfileUrl(c))}" data-ext target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>`:""}${lead?`<p>${t(lead)}</p>`:""}</section>
     <section class="px-d-pane"><h2>Konsultens uppdrag · ${pagar.length}</h2>${pagar.length?pagar.map(rad).join(""):'<p>Inga pågående uppdrag i din vy.</p>'}</section>
     <details class="px-d-pane px-person-more"><summary>Kontakt, profil och historik</summary>${bellM?pingHTML("kandidat",bellM):""}
     <section class="fsec"><h3>Kontakt</h3><div class="flinks kfg"><span class="cf">${inp("phone","Telefon","tel")}${inp("email","Mejl","email")}${inp("linkedin","LinkedIn","url")}</span></div></section>
@@ -1163,7 +1163,7 @@ function cardHTML(m,idx,n){
     <div class="flinks">${cfHTML}<button class="tbtn" type="button" data-opencand="${esc(c.id)}">Öppna konsultkortet</button></div>`;
   const panels={profil:pProfil,dialog:pDialog+pNotes};
   return`<article class="fcard px-d-pane" data-id="${esc(m.id)}">
-    ${pxSkallkravRadHTML(m)}${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>`:""}${window.ATS_BED?`<div class="px-bed">${ATS_BED.html(m)}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
+    ${pxSkallkravRadHTML(m)}<div class="px-remsa">${pxKravRemsa(m,c,true)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>${window.ATS_BED?`<div class="px-bed">${ATS_BED.html(m)}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
     ${pxReplyLabel(m).startsWith("Olika besked")?'<p class="warn">Kontrollera de motstridiga beskeden i Historik.</p>':svarBox}
     <div class="ftabs" role="tablist" aria-label="Kandidatens uppgifter">${TABS.map(([k,l])=>`<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${tab===k}" tabindex="${tab===k?0:-1}" data-tab="${k}">${l}</button>`).join("")}</div>
     ${TABS.map(([k])=>`<div class="fpanel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}" tabindex="0" ${tab===k?"":"hidden"}>${panels[k]}</div>`).join("")}
@@ -1323,6 +1323,23 @@ function pxPairBrief(r,m,c,card=false){
 }
 // Profilraden under namnet i listan: vad personen gör nu, ur kandidatens profiltext (Filip 9 dec 2026).
 const pxHel=(s,n)=>{const x=String(s||"").replace(/\s+/g," ").trim();return x.length>n?x.slice(0,n-1)+"…":x;}; // hela texten, inte bara första meningen
+// Remsan bygger bara på skallkraven. CV och kandidatens OK är hygienfaktorer och visas för sig (Filip 9 dec 2026 kl 12.02, samma linje som 26 nov).
+function pxKravSteg(m){
+  const k=pxSkallkrav(m);
+  if(k)return k.map(x=>x.status==="belagt"?"ok":x.status==="delvis"?"del":x.status==="saknas"?"nej":"okand");
+  const arr=x=>{if(Array.isArray(x))return x;if(typeof x==="string"){try{const p=JSON.parse(x);return Array.isArray(p)?p:[];}catch(e){return [];}}return [];};
+  return [...arr(m?.belagt).map(()=>"ok"),...arr(m?.verifiera).map(()=>"okand"),...arr(m?.saknas).map(()=>"nej")];
+}
+function pxHygien(c,m){
+  const cv=!!(c&&(cvs.has(c.id)||(typeof c.cv==="string"&&c.cv.trim())))||!!(m&&m.cvHamtat);
+  const ok=!!(m&&m.kandidatOk&&!m.kandidatOk.aterkallatAt);
+  return '<span class="px-hyg'+(cv?" on":"")+'">CV '+(cv?"finns":"saknas")+'</span>'+(m?'<span class="px-hyg'+(ok?" on":"")+'">OK '+(ok?"finns":"saknas")+'</span>':"");
+}
+function pxKravRemsa(m,c,medTal){
+  const s=pxKravSteg(m),ok=s.filter(x=>x==="ok").length;
+  const bar=s.length?'<span class="px-kr" role="img" aria-label="'+ok+' av '+s.length+' skallkrav styrkta">'+s.map(x=>'<i class="px-kr-'+x+'"></i>').join("")+'</span>'+(medTal?'<span class="px-kr-n">'+ok+' av '+s.length+' skallkrav</span>':""):(medTal?'<span class="px-kr-n">Skallkraven är inte bedömda</span>':"");
+  return '<span class="px-kr-wrap">'+bar+pxHygien(c,m)+'</span>';
+}
 function pxProfilRad(c){
   let s=String(c?.note||"").trim();if(!s)return "";
   const n=String(c.name||"").trim();
@@ -1348,7 +1365,7 @@ function pxRoleRows(r,rows){
   filtered=[...filtered].sort((x,y)=>skPoang(y)-skPoang(x));
   if(window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_REMSA.lyft(y.candId,y)?1:0)-(!x.egen&&ATS_REMSA.lyft(x.candId,x)?1:0));
   if(window.ATS_ALLSTAR)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_ALLSTAR.har(y.id)?1:0)-(!x.egen&&ATS_ALLSTAR.har(x.id)?1:0));
-  if(state.steg&&window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(y.egen?0:ATS_REMSA.antal(y.candId))-(x.egen?0:ATS_REMSA.antal(x.candId)));
+  if(state.steg){const n=m=>m.egen?-1:pxKravSteg(m).filter(x=>x==="ok").length;filtered=[...filtered].sort((x,y)=>n(y)-n(x));}
   pxRoleListState.set(r.id,state);
   const cards=filtered.map(m=>{
     const c=cands.get(m.candId),pending=!!m.egen;
@@ -1359,10 +1376,10 @@ function pxRoleRows(r,rows){
     const url=partnerPublicProfileUrl(pending?m.egen:c);
     const linkedin=url&&!pxRecruiterLank(url)?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
     const brief=pending?"":pxPairBrief(r,m,c);
-    return `<article class="px-role-person">${skRad}<div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxProfilRad(c)}${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
+    return `<article class="px-role-person">${skRad}<div class="px-d-row"><h3>${name}</h3>${linkedin}${pending?"":pxKravRemsa(m,c,!window.ATS_BED)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxProfilRad(c)}${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
   }).join("");
   const choices=filters.map(([id,label,include])=>`<button type="button" class="tbtn" data-px-filter="${id}" aria-pressed="${state.filter===id}">${label} · ${rows.filter(include).length}</button>`).join("");
-  return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}<button type="button" class="tbtn" data-px-sortsteg="${esc(r.id)}" aria-pressed="${!!state.steg}">Sortera på antal steg</button></div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;
+  return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}<button type="button" class="tbtn" data-px-sortsteg="${esc(r.id)}" aria-pressed="${!!state.steg}">Sortera på skallkrav</button></div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;
 }
 function pxRequirementKey(value){
   return value.normalize("NFC").trim().replace(/\s+/g," ").replace(/[.]$/,"").toLocaleLowerCase("sv");
