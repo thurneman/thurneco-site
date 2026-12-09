@@ -650,6 +650,8 @@ function deadlineSort(a,b){const x=effDeadline(a).ymd||a.deadlineAntagen||"9999"
 // Uppdragslistan börjar med det som går att arbeta med: passerad sista dag, också antagen, läggs sist (Filip 23 nov 10.30). Bara ordningen ändras.
 const sistaDagPasserad=r=>isPassed(r)||(!effDeadline(r).ymd&&/^\d{4}-\d{2}-\d{2}$/.test(r.deadlineAntagen||"")&&r.deadlineAntagen<todayYmd());
 const listSort=(a,b)=>(sistaDagPasserad(a)-sistaDagPasserad(b))||deadlineSort(a,b);
+// Utgångna uppdrag ska inte ligga kvar i partnerns listor (Filip och Tomas 9 december 2026). De visas bara när en kandidat är inskickad, eller bakom valet Ta med passerade.
+const pxRolePassed=r=>!!r&&(r.status==="utgangen"||sistaDagPasserad(r));
 // Grupper i uppdragslistan (Filip 23 nov 12.20). Bara läge, kandidater och sista dag styr, aldrig lön eller pris.
 // 1 något att agera på (positivt svar, svar med fråga, intresserad kandidat eller inskickad), 2 kandidater eller matchningar i vyn, flest dagar kvar först,
 // 3 god tid men inga kandidater, 4 kort tid och inga kandidater (nedtonade), 5 passerad sista dag.
@@ -832,7 +834,7 @@ function renderKandidat2(d){
   const inp=(f,l,ty)=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,String(ct[f]).length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${f==="phone"&&ct.phone?`<a href="tel:${esc(String(ct.phone).replace(/\s/g,""))}" title="Ring" data-ext>↗</a>`:f==="email"&&ct.email?`<a href="mailto:${esc(ct.email)}" title="Mejla" data-ext>↗</a>`:""}</label>`;
   const refOf=id=>{const r=roles.get(id);return r?r.title||"":"";};
   const hot=m=>["dialog","inskickad"].includes(procOf(m));
-  const pagar=ls.filter(m=>!pxClosedPair(m)).sort((a,b)=>Number(procOf(b)==="dialog")-Number(procOf(a)==="dialog")||Number(pxOwnCandidate(b)==="ja")-Number(pxOwnCandidate(a)==="ja"));
+  const pagar=ls.filter(m=>!pxClosedPair(m)&&(!pxRolePassed(roles.get(m.roleId))||hot(m))).sort((a,b)=>Number(procOf(b)==="dialog")-Number(procOf(a)==="dialog")||Number(pxOwnCandidate(b)==="ja")-Number(pxOwnCandidate(a)==="ja"));
   const avsl=ls.filter(m=>pxClosedPair(m));
   const rad=m=>{const r=roles.get(m.roleId);return `<article class="px-role-person"><div class="px-d-row"><h3><button type="button" class="px-role-title" data-openr="${esc(r.id)}">${t(pxRoleName(r))}</button></h3>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div><p class="px-d-muted">${t(pxRoleDays(r))} · ${pxRoleCandidates(r).length} matchade</p><div class="px-d-acts"><button type="button" class="btn blue small" data-openm="${esc(m.id)}">Öppna matchkort</button><button type="button" class="btn light small" data-openr="${esc(r.id)}">Öppna uppdrag</button></div></article>`;};
   // Historik över alla uppdrag personen ligger på i den här vyn. Vyn får bara det som behörigheten släpper igenom.
@@ -1726,6 +1728,7 @@ document.addEventListener("click",e=>{
 let partnerAreaFilter="";
 let partnerCreateRole="";
 let partnerRegisterDetails=false;
+let partnerCvFilter=false; // Bara konsulter med CV (Filip 9 december 2026)
 
 function partnerPublicProfileUrl(c){
   if(!c || c.linkedinVisible===false || typeof c.linkedin!=="string")return "";
@@ -1752,14 +1755,14 @@ function partnerRegisterRows(){
     const active=links.filter(link=>!link.dismissed&&stageOf(link)!=="avslutad");
     const recent=[...links].sort((a,b)=>(b.stageAt||b.updatedAt||"").localeCompare(a.stageAt||a.updatedAt||""))[0];
     const areas=[...new Set(links.map(m=>roles.get(m.roleId)?.category).filter(x=>typeof x==="string"&&x.trim()))];
-    return {c,links,active,recent,areas,contact:contactOf(c)};
+    return {c,links,active,recent,areas,contact:contactOf(c),cv:cvs.has(c.id)||Boolean(typeof c.cv==="string"&&c.cv.trim())||links.some(m=>m&&m.cvHamtat)};
   });
   return rows.sort((a,b)=>b.active.length-a.active.length||(a.c.name||"").localeCompare(b.c.name||"","sv"));
 }
 
 function partnerRegisterCard(row){
   const {c,links,active,recent,areas,contact}=row;
-  const cv=cvs.has(c.id)||Boolean(typeof c.cv==="string"&&c.cv.trim());
+  const cv=row.cv;
   const sub=[contact.tillganglig,BOLAG[contact.bolagsform]].filter(Boolean).map(t).join(" · ");
   const stage=recent?contactSub(recent)[0]:"";
   const extra=[
@@ -1769,7 +1772,7 @@ function partnerRegisterCard(row){
   ].filter(([,v])=>v!==undefined&&v!==null&&v!=="");
   return '<article class="p12-consultant item person-item"><div class="p12-consultant-main"><div class="tags"><strong>'+partnerPublicName(c)+'</strong>'+
     (sub?'<p>'+sub+'</p>':'')+'<p class="p12-consultant-count">'+active.length+' '+(active.length===1?'aktivt uppdrag':'aktiva uppdrag')+
-    (areas.length?' · '+areas.map(t).join(', '):'')+'</p></div>'+
+    (areas.length?' · '+areas.map(t).join(', '):'')+(cv?' · CV finns':'')+'</p></div>'+
     '<button type="button" class="ghost p12-open" data-opencand="'+esc(c.id)+'" aria-label="Öppna konsultkort för '+esc(c.name||"konsult")+'">Öppna konsultkort</button></div>'+
     (partnerRegisterDetails?'<dl class="p12-consultant-facts">'+extra.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+t(value)+'</dd></div>').join('')+'</dl>':'')+'</article>';
 }
@@ -1779,7 +1782,7 @@ function renderKonsulter(d){
   const rows=partnerRegisterRows(),q=sokQuery.trim().toLocaleLowerCase("sv");
   const areas=[...new Set(rows.flatMap(x=>x.areas))].sort((a,b)=>a.localeCompare(b,"sv"));
   if(partnerAreaFilter&&!areas.includes(partnerAreaFilter))partnerAreaFilter="";
-  const visible=rows.filter(({c,contact,areas})=>(!partnerAreaFilter||areas.includes(partnerAreaFilter))&&
+  const visible=rows.filter(({c,contact,areas,cv})=>(!partnerCvFilter||cv)&&(!partnerAreaFilter||areas.includes(partnerAreaFilter))&&
     (!q||[c.name,c.note,contact.tillganglig,BOLAG[contact.bolagsform],...areas].filter(Boolean).join(" ").toLocaleLowerCase("sv").includes(q)));
   const unavailable=arbetsdagFailed.has("candidates");
   const pending=!arbetsdagRead.has("candidates");
@@ -1789,7 +1792,8 @@ function renderKonsulter(d){
   d.innerHTML='<div class="page p12-register"><h1>Konsulter</h1><p class="lead">Sök bland konsultkorten du har tillgång till.</p>'+
     '<section class="p12-register-filters" aria-label="Filtrera konsulter"><label>Sök konsult<input id="ksok" type="search" placeholder="Namn, profiltext eller tillgänglighet" value="'+esc(sokQuery)+'"></label>'+
     (areas.length?'<label>Affärsområde för kopplade uppdrag<select id="p12-k-area"><option value="">Alla områden</option>'+
-      areas.map(a=>'<option value="'+esc(a)+'"'+(a===partnerAreaFilter?' selected':'')+'>'+t(a)+'</option>').join('')+'</select></label>':'')+'</section>'+
+      areas.map(a=>'<option value="'+esc(a)+'"'+(a===partnerAreaFilter?' selected':'')+'>'+t(a)+'</option>').join('')+'</select></label>':'')+
+    '<label class="px-job-check"><input type="checkbox" id="p12-k-cv"'+(partnerCvFilter?' checked':'')+'> Bara konsulter med CV ('+rows.filter(x=>x.cv).length+')</label></section>'+
     '<div class="p12-register-bar"><strong>'+(!pending&&!unavailable?visible.length+' '+(visible.length===1?'konsult':'konsulter'):'Konsultkort')+'</strong>'+
     '<button type="button" class="p12-list-toggle" data-partner-list-details aria-pressed="'+partnerRegisterDetails+'">'+(partnerRegisterDetails?'Dölj':'Visa')+' fler uppgifter</button></div>'+
     '<div class="p12-consultant-list">'+html+'</div></div>';
@@ -1821,7 +1825,9 @@ function renderPartnerCreate(d){
 
 document.addEventListener("change",event=>{
   const control=event.target;
-  if(control.id==="p12-k-area"&&view==="konsulter"){
+  if(control.id==="p12-k-cv"&&view==="konsulter"){
+    partnerCvFilter=control.checked;renderKonsulter($("#detail"));document.getElementById("p12-k-cv")?.focus();
+  }else if(control.id==="p12-k-area"&&view==="konsulter"){
     partnerAreaFilter=control.value;renderKonsulter($("#detail"));document.getElementById("p12-k-area")?.focus();
   }else if(control.id==="p12-create-role"&&view==="skapa"){
     partnerCreateRole=control.value;const b=document.querySelector("[data-partner-new]");if(b)b.disabled=!partnerCreateTarget(partnerCreateRole);
@@ -2860,7 +2866,7 @@ function pxJobBody(){
     row.ownActivity=pxPersonalActivity(row);
     return row;
   }).filter(row=>pxJobsList.archive||!hiddenRole(row.role)&&!sistaDagPasserad(row.role)||
-    row.ownActivity&&!partArk(row.role)&&["ny","pagar","presenterad","utgangen"].includes(row.role.status));
+    row.ownActivity&&!partArk(row.role)&&["ny","pagar","presenterad","utgangen"].includes(row.role.status)&&(!pxRolePassed(row.role)||(row.counts.steps.submitted||0)>0));
   const terms=pxSearchText(pxJobsList.search).trim().split(/\s+/).filter(Boolean);
   const filtered=all.filter(row=>{
     if(pxJobsList.area && row.role.category!==pxJobsList.area || pxJobsList.withCandidates&&!row.counts.total)return false;

@@ -562,8 +562,15 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <script src="partner-notiser.js?v=1"></script>
 <script src="partner-notiser-ui.js?v=1"></script>
 <script src="config.js"></script> <!-- supabase -->
-<script src="ats-runtime.js?v=tb241124"></script> <!-- supabase -->
+<script src="ats-runtime.js?v=sk1204"></script> <!-- supabase -->
+<style>.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
+<script src="../remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
+<script src="../allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
+<script src="../bedomning.js?v=bd1203"></script> <!-- bedömningsraden -->
 <script>
+// Recruiter-länken visas aldrig för partnern (Filips order 1 december 14.20 punkt 8, nattorder 3 december C5). Datat ligger kvar så att Föreslå fungerar.
+const pxRecruiterLank=u=>/linkedin\.com\/talent\//i.test(String(u||""));
+
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // leverantörsnamnet visas aldrig i gränssnittet, datan rörs inte
@@ -643,6 +650,8 @@ function deadlineSort(a,b){const x=effDeadline(a).ymd||a.deadlineAntagen||"9999"
 // Uppdragslistan börjar med det som går att arbeta med: passerad sista dag, också antagen, läggs sist (Filip 23 nov 10.30). Bara ordningen ändras.
 const sistaDagPasserad=r=>isPassed(r)||(!effDeadline(r).ymd&&/^\d{4}-\d{2}-\d{2}$/.test(r.deadlineAntagen||"")&&r.deadlineAntagen<todayYmd());
 const listSort=(a,b)=>(sistaDagPasserad(a)-sistaDagPasserad(b))||deadlineSort(a,b);
+// Utgångna uppdrag ska inte ligga kvar i partnerns listor (Filip och Tomas 9 december 2026). De visas bara när en kandidat är inskickad, eller bakom valet Ta med passerade.
+const pxRolePassed=r=>!!r&&(r.status==="utgangen"||sistaDagPasserad(r));
 // Grupper i uppdragslistan (Filip 23 nov 12.20). Bara läge, kandidater och sista dag styr, aldrig lön eller pris.
 // 1 något att agera på (positivt svar, svar med fråga, intresserad kandidat eller inskickad), 2 kandidater eller matchningar i vyn, flest dagar kvar först,
 // 3 god tid men inga kandidater, 4 kort tid och inga kandidater (nedtonade), 5 passerad sista dag.
@@ -825,15 +834,17 @@ function renderKandidat2(d){
   const inp=(f,l,ty)=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,String(ct[f]).length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}>${f==="phone"&&ct.phone?`<a href="tel:${esc(String(ct.phone).replace(/\s/g,""))}" title="Ring" data-ext>↗</a>`:f==="email"&&ct.email?`<a href="mailto:${esc(ct.email)}" title="Mejla" data-ext>↗</a>`:""}</label>`;
   const refOf=id=>{const r=roles.get(id);return r?r.title||"":"";};
   const hot=m=>["dialog","inskickad"].includes(procOf(m));
-  const pagar=ls.filter(m=>!pxClosedPair(m)).sort((a,b)=>Number(procOf(b)==="dialog")-Number(procOf(a)==="dialog")||Number(pxOwnCandidate(b)==="ja")-Number(pxOwnCandidate(a)==="ja"));
+  const pagar=ls.filter(m=>!pxClosedPair(m)&&(!pxRolePassed(roles.get(m.roleId))||hot(m))).sort((a,b)=>Number(procOf(b)==="dialog")-Number(procOf(a)==="dialog")||Number(pxOwnCandidate(b)==="ja")-Number(pxOwnCandidate(a)==="ja"));
   const avsl=ls.filter(m=>pxClosedPair(m));
-  const rad=m=>{const r=roles.get(m.roleId);return `<article class="px-role-person"><div class="px-d-row"><h3><button type="button" class="px-role-title" data-openr="${esc(r.id)}">${t(pxRoleName(r))}</button></h3><span class="px-d-state">${esc(pxPairStatus(m))}</span></div><p class="px-d-muted">${t(pxRoleDays(r))} · ${pxRoleCandidates(r).length} matchade</p><div class="px-d-acts"><button type="button" class="btn blue small" data-openm="${esc(m.id)}">Öppna matchkort</button><button type="button" class="btn light small" data-openr="${esc(r.id)}">Öppna uppdrag</button></div></article>`;};
+  const rad=m=>{const r=roles.get(m.roleId);return `<article class="px-role-person"><div class="px-d-row"><h3><button type="button" class="px-role-title" data-openr="${esc(r.id)}">${t(pxRoleName(r))}</button></h3>${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div><p class="px-d-muted">${t(pxRoleDays(r))} · ${pxRoleCandidates(r).length} matchade</p><div class="px-d-acts"><button type="button" class="btn blue small" data-openm="${esc(m.id)}">Öppna matchkort</button><button type="button" class="btn light small" data-openr="${esc(r.id)}">Öppna uppdrag</button></div></article>`;};
   // Historik över alla uppdrag personen ligger på i den här vyn. Vyn får bara det som behörigheten släpper igenom.
   const hist=[];const egnaKom=[...comments.values()].filter(q=>q.candId===c.id&&(!q.roleId||pxVisibleDetailRole(q.roleId))&&q.av!=="system");
   for(const k of(c.kontakter||[])){if(!k || (k.roleId && !pxVisibleDetailRole(k.roleId)))continue;const inn=k.riktning==="in"||k.typ==="svar";
     if(k.kanal==="kommentar-tomas"&&egnaKom.some(q=>q.text&&String(k.text||"").includes(q.text)))continue;
     hist.push({at:k.at,who:inn?"Svar från kandidaten":k.kanal==="kommentar-tomas"?"Kommentar":k.riktning==="ut"?"Skickat till kandidaten":"Kontaktanteckning",kanal:k.kanal==="inmail"?"InMail":k.kanal==="mail"?"Mejl":k.kanal==="telefon"?"Telefon":"",roll:refOf(k.roleId),text:k.text,cls:inn?"in":""});}
-  for(const q of egnaKom)hist.push({at:q.at,who:"Din kommentar",kanal:"",roll:refOf(q.roleId),text:q.text,cls:"kom"});
+  for(const q of egnaKom)hist.push({at:q.at,who:(q.av===userId||!q.namn)?"Din kommentar":String(q.namn).trim().split(/\s+/)[0],kanal:"",roll:refOf(q.roleId),text:q.text,cls:"kom"});
+  if(window.ATS_REMSA)ATS_REMSA.logg(c.id).forEach(x=>hist.push({at:x.at,who:"Remsan",kanal:"",roll:"",text:x.text,cls:"kom"}));
+  if(window.ATS_ALLSTAR)for(const m of ls)ATS_ALLSTAR.logg(m.id).forEach(x=>hist.push({at:x.at,who:"All star",kanal:"",roll:refOf(m.roleId),text:x.text,cls:"kom"}));
   for(const q of svarP.values())if(q.candId===c.id&&pxVisibleDetailRole(q.roleId)&&q.status==="bestalld")hist.push({at:q.at,who:"Ditt svar",kanal:"I kö",roll:refOf(q.roleId),text:q.text,cls:"ord"});
   for(const m of ls){const o=findOrder(m);if(o&&o.at)hist.push({at:o.at,who:"InMail beställd",kanal:o.bestallareNamn||"",roll:refOf(m.roleId),text:o.instruktion?"Extra fråga: "+o.instruktion:"",cls:"ord"});}
   hist.sort((a,b)=>{const x=Date.parse(a.at),y=Date.parse(b.at);return(isNaN(x)||isNaN(y))?0:y-x;});
@@ -846,7 +857,7 @@ function renderKandidat2(d){
   d.innerHTML=`<div class="page kand kand2 px-consult-detail">
    <div class="kmain">
     <button class="tbtn" type="button" data-back>‹ ${backView==="matchning"?"Till matchkortet":backView==="rollkort"||backView==="uppdrag"?"Till uppdraget":"Tillbaka"}</button>
-    <section class="px-d-pane px-person-hero"><span class="px-d-kind">Konsultkort</span><h1>${t(c.name||"Namn saknas")}</h1>${partnerPublicProfileUrl(c)?`<a href="${esc(partnerPublicProfileUrl(c))}" data-ext target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>`:""}${lead?`<p>${t(lead)}</p>`:""}</section>
+    <section class="px-d-pane px-person-hero"><span class="px-d-kind">Konsultkort</span><h1>${t(c.name||"Namn saknas")}</h1>${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}</div>`:""}${partnerPublicProfileUrl(c)?`<a href="${esc(partnerPublicProfileUrl(c))}" data-ext target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>`:""}${lead?`<p>${t(lead)}</p>`:""}</section>
     <section class="px-d-pane"><h2>Konsultens uppdrag · ${pagar.length}</h2>${pagar.length?pagar.map(rad).join(""):'<p>Inga pågående uppdrag i din vy.</p>'}</section>
     <details class="px-d-pane px-person-more"><summary>Kontakt, profil och historik</summary>${bellM?pingHTML("kandidat",bellM):""}
     <section class="fsec"><h3>Kontakt</h3><div class="flinks kfg"><span class="cf">${inp("phone","Telefon","tel")}${inp("email","Mejl","email")}${inp("linkedin","LinkedIn","url")}</span></div></section>
@@ -874,8 +885,8 @@ function renderKandidat(d){
   const bellM=ls[0]||null;
   d.innerHTML=`<div class="page kand">
     <div class="kand-top"><button class="tbtn" type="button" data-back>‹ ${backView==="uppdrag"?"Uppdraget":"Konsulter"}</button>${bellM?pingHTML("kandidat",bellM):""}</div>
-    <div class="fname"><h1>${t(c.name||"Namnlös")}</h1>${best!=null?`<span class="score ${scoreClass(best)}" title="${esc("Bästa profilmatchning på dina uppdrag.\n"+scoreTitle(ls.find(x=>x.score===best)||{}))}">${best} %</span>`:""}${c.linkedin?`<a href="${esc(c.linkedin)}" target="_blank" rel="noopener" data-ext>LinkedIn ↗</a>`:`<span class="cnote">LinkedIn-länk saknas</span>`}</div>
-    <section class="fsec"><h3>Kontakt</h3><div class="flinks kfg">${cfHTML}</div><div class="flinks kfg"><span class="cf">${CF_EXTRA.filter(x=>x[0]==="linkedin").map(([f,l,ty])=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,ct[f].length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}></label>`).join("")}</span></div></section>
+    <div class="fname"><h1>${t(c.name||"Namnlös")}</h1>${best!=null?`<span class="score ${scoreClass(best)}" title="${esc("Bästa profilmatchning på dina uppdrag.\n"+scoreTitle(ls.find(x=>x.score===best)||{}))}">${best} %</span>`:""}${c.linkedin?(pxRecruiterLank(c.linkedin)?"":`<a href="${esc(c.linkedin)}" target="_blank" rel="noopener" data-ext>LinkedIn ↗</a>`):`<span class="cnote">LinkedIn-länk saknas</span>`}</div>
+    <section class="fsec"><h3>Kontakt</h3><div class="flinks kfg">${cfHTML}</div><div class="flinks kfg"><span class="cf">${CF_EXTRA.filter(x=>x[0]==="linkedin"&&!pxRecruiterLank(ct.linkedin)).map(([f,l,ty])=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,ct[f].length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}></label>`).join("")}</span></div></section>
     <section class="fsec"><h3>Villkor</h3><div class="flinks kfg"><span class="cf">${CF_EXTRA.filter(x=>x[0]!=="linkedin").map(([f,l,ty])=>`<label>${l}<input type="${ty}" class="${ct[f]?"filled":""}" data-cf="${f}" data-cand="${esc(c.id)}" value="${esc(ct[f])}" size="${Math.max(9,Math.min(40,ct[f].length+1))}" placeholder="lägg in" autocomplete="off" ${canWrite?"":"readonly"}></label>`).join("")}</span></div></section>
     ${canWrite||ct.anteckning?`<section class="fsec notes"><h3>Din anteckning om kandidaten</h3>${canWrite?`<textarea data-cfnote="${esc(c.id)}" maxlength="4000" placeholder="Till exempel: pratade 10 november, kan börja i januari">${esc(ct.anteckning)}</textarea><div class="acts"><span class="cnote">Sparas när du lämnar fältet${ct.at?", senast ändrat "+fmt(ct.at):""}</span></div>`:`<p class="pre">${esc(ct.anteckning)}</p>`}</section>`:""}
     <section class="fsec"><h3>Profil</h3>${c.note?`<p class="pre">${t(c.note)}</p>`:`<p class="fempty">Ingen profiltext registrerad.</p>`}</section>
@@ -1152,7 +1163,7 @@ function cardHTML(m,idx,n){
     <div class="flinks">${cfHTML}<button class="tbtn" type="button" data-opencand="${esc(c.id)}">Öppna konsultkortet</button></div>`;
   const panels={profil:pProfil,dialog:pDialog+pNotes};
   return`<article class="fcard px-d-pane" data-id="${esc(m.id)}">
-    <div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
+    ${pxSkallkravRadHTML(m)}${window.ATS_REMSA?`<div class="px-remsa">${ATS_REMSA.html(c.id)}${window.ATS_ALLSTAR?ATS_ALLSTAR.html(m.id):""}</div>`:""}${window.ATS_BED?`<div class="px-bed">${ATS_BED.html(m)}</div>`:""}<div class="flinks">${orderBtn}${bedomBox}${prevHTML(m)}</div>
     ${pxReplyLabel(m).startsWith("Olika besked")?'<p class="warn">Kontrollera de motstridiga beskeden i Historik.</p>':svarBox}
     <div class="ftabs" role="tablist" aria-label="Kandidatens uppgifter">${TABS.map(([k,l])=>`<button type="button" role="tab" id="tab-${k}" aria-controls="panel-${k}" aria-selected="${tab===k}" tabindex="${tab===k?0:-1}" data-tab="${k}">${l}</button>`).join("")}</div>
     ${TABS.map(([k])=>`<div class="fpanel" role="tabpanel" id="panel-${k}" aria-labelledby="tab-${k}" tabindex="0" ${tab===k?"":"hidden"}>${panels[k]}</div>`).join("")}
@@ -1323,20 +1334,26 @@ function pxRoleRows(r,rows){
     ["avslut","Avslutade och avvisade",m=>!m.egen&&pxClosedPair(m)]
   ];
   if(!filters.some(x=>x[0]===state.filter))state.filter="aktiva";
-  const filtered=rows.filter(filters.find(f=>f[0]===state.filter)[2]);
+  let filtered=rows.filter(filters.find(f=>f[0]===state.filter)[2]);
+  const skPoang=m=>{const l=m.egen?null:pxSkallkravLage(m);return l?l.belagda*100+l.delvis*10-l.saknas:-1;};
+  filtered=[...filtered].sort((x,y)=>skPoang(y)-skPoang(x));
+  if(window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_REMSA.lyft(y.candId,y)?1:0)-(!x.egen&&ATS_REMSA.lyft(x.candId,x)?1:0));
+  if(window.ATS_ALLSTAR)filtered=[...filtered].sort((x,y)=>(!y.egen&&ATS_ALLSTAR.har(y.id)?1:0)-(!x.egen&&ATS_ALLSTAR.har(x.id)?1:0));
+  if(state.steg&&window.ATS_REMSA)filtered=[...filtered].sort((x,y)=>(y.egen?0:ATS_REMSA.antal(y.candId))-(x.egen?0:ATS_REMSA.antal(x.candId)));
   pxRoleListState.set(r.id,state);
   const cards=filtered.map(m=>{
     const c=cands.get(m.candId),pending=!!m.egen;
+    const skRad=pending?"":(()=>{const l=pxSkallkravLage(m);return l?`<p class="px-sk-rad small ${l.belagda===l.antal?"ok":l.saknas?"bad":""}">${t(l.belagda+" av "+l.antal+" skallkrav belagda"+(l.saknas?", saknas "+l.saknas:"")+(l.delvis?", delvis "+l.delvis:""))}</p>`:"";})();
     const label=pending?m.candName:c?.name||m.candName;
     const link=pending?'data-px-own':'data-openm';
     const name=`<button class="tbtn px-match-name" type="button" ${link}="${esc(m.id)}">${t(label||"Namn saknas")}</button>`;
     const url=partnerPublicProfileUrl(pending?m.egen:c);
-    const linkedin=url?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
+    const linkedin=url&&!pxRecruiterLank(url)?`<a class="tbtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-ext>LinkedIn ↗</a>`:"";
     const brief=pending?"":pxPairBrief(r,m,c);
-    return `<article class="px-role-person"><div class="px-d-row"><h3>${name}</h3>${linkedin}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
+    return `<article class="px-role-person">${skRad}<div class="px-d-row"><h3>${name}</h3>${linkedin}${pending||!window.ATS_REMSA?"":ATS_REMSA.html(m.candId)}${pending||!window.ATS_ALLSTAR?"":ATS_ALLSTAR.html(m.id)}${pending||!window.ATS_BED?"":ATS_BED.html(m)}<span class="px-d-state">${esc(pxPairStatus(m))}</span></div>${pending?"":pxLastContact(c,m)}${brief}${pending?"":`<div class="px-d-acts">${pxPartnerButtons(m)}${pxMatchOrder(m,c)}</div>`}</article>`;
   }).join("");
   const choices=filters.map(([id,label,include])=>`<button type="button" class="tbtn" data-px-filter="${id}" aria-pressed="${state.filter===id}">${label} · ${rows.filter(include).length}</button>`).join("");
-  return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}</div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;
+  return `<section class="px-d-pane" aria-labelledby="px-cands"><div class="px-d-row"><h2 id="px-cands">Kandidater för uppdraget</h2>${canWrite&&!hiddenRole(r)&&pxRoleDecisionAllowsGeneration(r)&&(!window.ATS_RUNTIME?.visaSom?.())?`<button type="button" class="tbtn" data-addcand="${esc(r.id)}">Lägg till kandidat</button>`:""}</div><div class="px-d-filters" aria-label="Filtrera kandidater">${choices}<button type="button" class="tbtn" data-px-sortsteg="${esc(r.id)}" aria-pressed="${!!state.steg}">Sortera på antal steg</button></div>${cards||'<p class="px-d-muted">Inga kandidater i det här urvalet.</p>'}</section>`;
 }
 function pxRequirementKey(value){
   return value.normalize("NFC").trim().replace(/\s+/g," ").replace(/[.]$/,"").toLocaleLowerCase("sv");
@@ -1417,8 +1434,28 @@ function pxCanNote(m){
   return Boolean(pxNoteVersion(roles.get(m.roleId))!==undefined && pxCommentsReady && db && canWrite && userId && arbetsdagActor===userId && !window.ATS_RUNTIME?.visaSom?.()
     && matches.get(m.id)===m && cands.has(m.candId) && pxVisibleDetailRole(m.roleId) && !hiddenRole(roles.get(m.roleId)) && !pxClosedPair(m));
 }
+// Skallkrav per matchning ur databasen (matches.extra.skallkrav, Filips beslut 4 december 2026): belagt, delvis, saknas eller okänt per krav.
+const PX_SK_STATUS={belagt:"Belagt",delvis:"Delvis",saknas:"Saknas",okant:"Okänt"};
+function pxSkallkrav(match){const k=match?.skallkrav?.krav;return Array.isArray(k)&&k.length?k:null;}
+function pxSkallkravLage(match){
+  const k=pxSkallkrav(match);if(!k)return null;
+  const n=s=>k.filter(x=>x.status===s).length;
+  const kort=x=>oneLine(x.krav,60);
+  const parts=[];
+  if(n("delvis"))parts.push("delvis: "+k.filter(x=>x.status==="delvis").map(kort).join("; "));
+  if(n("saknas"))parts.push("saknas: "+k.filter(x=>x.status==="saknas").map(kort).join("; "));
+  if(n("okant"))parts.push("okänt: "+n("okant"));
+  return {antal:k.length,belagda:n("belagt"),delvis:n("delvis"),saknas:n("saknas"),okanda:n("okant"),at:match.skallkrav.at,av:match.skallkrav.av,
+    rad:n("belagt")+" av "+k.length+" skallkrav belagda"+(parts.length?", "+parts.join(", "):"")};
+}
+function pxSkallkravRadHTML(match){const l=pxSkallkravLage(match);if(!l)return "";const cls=l.belagda===l.antal?"ok":l.saknas?"bad":"";return `<p class="px-sk-rad ${cls}"><b>${t(l.rad)}</b>${l.at?` <small class="px-d-muted">· bedömt ${esc(fmt(l.at))}${l.av?" av "+t(l.av):""}</small>`:""}</p>`;}
 function pxRequirementRows(role, match){
   if(!role || match.roleId!==role.id)return [];
+  const dbRows=pxSkallkrav(match);
+  if(dbRows){
+    const notes=pxCommentsReady?pxCallNotes(match):[];
+    return dbRows.map(x=>{const label=String(x.krav||"");const spoken=notes.filter(q=>q.kravSamtal.krav===label);let status=PX_SK_STATUS[x.status]||"Okänt";if(spoken.length&&status!=="Belagt")status="Bekräftat i samtal";return {label,status,spoken,belagg:x.belagg||""};});
+  }
   const assessment=pxAssessment(match);
   const notes=pxCommentsReady?pxCallNotes(match):[];
   const keys=items=>new Set(items.map(pxRequirementKey));
@@ -1441,6 +1478,7 @@ function pxRequirementCount(rows){
   return rows.filter(row=>row.status==="Belagt" || row.status==="Bekräftat i samtal").length;
 }
 function pxRequirementSummary(role, match){
+  if(pxSkallkrav(match)){const l=pxSkallkravLage(match);return `<div class="px-evidence"><meter min="0" max="${l.antal}" value="${l.belagda}" aria-label="Skallkrav belagda">${l.belagda} av ${l.antal}</meter><span>${t(l.rad)}</span></div>`;}
   const rows=pxRequirementRows(role,match);
   if(!rows.length)return pxExplicitZero(role.brief)?'<p class="px-d-muted">0 skallkrav enligt uppdragstexten.</p>':'<p class="px-d-muted">Skallkravens täckning är oklar.</p>';
   const n=pxRequirementCount(rows);
@@ -1464,13 +1502,16 @@ function pxRequirementChecklist(role,match){
   const heading='<h4>Skallkrav i uppdragstexten</h4>';
   const rows=pxRequirementRows(role,match);
   if(!rows.length)return '<section class="px-req-check">'+heading+(pxExplicitZero(role.brief)?'<p>0 skallkrav enligt uppdragstexten.</p>':'<p>Kravlistan är oklar. Läs uppdragstexten nedan.</p>')+'</section>';
+  const item_belagg=label=>(rows.find(r=>r.label===label)||{}).belagg||"";
   function list(items){
     const html=items.map(({label,status,spoken})=>{
       const ok=status==="Belagt" || status==="Bekräftat i samtal";
       const own=spoken.some(q=>q.av===userId);
       const button=pxCallButton(match,label,own);
       const sources=spoken.map(q=>`<small class="px-call-source">${t(q.namn||"Partner")} · ${esc(fmt(q.at))} · ${t(q.kravSamtal.kalla)}</small>`).join("");
-      return '<li class="px-req-row"><span class="px-req-mark'+(ok?' is-confirmed':'')+'" aria-hidden="true">'+(ok?'✓':status==="Motstridiga besked"?'!':'·')+'</span><span>'+t(label)+' <small class="px-d-muted">· '+status+'</small>'+sources+button+'</span></li>';
+      const mark=ok?'✓':status==="Delvis"?'½':status==="Saknas"||status==="Saknas enligt bedömningen"?'✗':status==="Motstridiga besked"?'!':'·';
+      const belagg=items===rows&&item_belagg(label)?`<small class="px-d-muted"> · ${t(item_belagg(label))}</small>`:"";
+      return '<li class="px-req-row px-req-'+esc(status.toLowerCase().replace(/[^a-z]/g,""))+'"><span class="px-req-mark'+(ok?' is-confirmed':'')+'" aria-hidden="true">'+mark+'</span><span>'+t(label)+' <small class="px-d-muted">· '+status+'</small>'+belagg+sources+button+'</span></li>';
     });
     return '<ul class="px-req-list">'+html.join("")+'</ul>';
   }
@@ -1539,7 +1580,8 @@ function pxSubmissionPanel(r,m,c){
     ${pxProof(m)}<p class="px-d-muted">Bedömarens formuleringar räknas som kravbelägg när de motsvarar ett listat krav ordagrant. Bedömningens kravversion framgår inte.</p>
     <dl class="px-d-facts"><div><dt>CV</dt><dd>${evidence}</dd></div><div><dt>Bolagsform</dt><dd>${value(BOLAG[form]||form)}</dd></div>
     ${ct.timpris?`<div><dt>Timpris på konsultkortet</dt><dd>${t(ct.timpris)}</dd></div>`:pxRequestsRate(r)?'<div><dt>Timpris för uppdraget</dt><dd>Efterfrågat. Uppgift saknas.</dd></div>':""}
-    <div><dt>Kandidatens OK för uppdraget</dt><dd>Kontrollera konsultens uttryckliga besked i Historik.</dd></div>
+    <div><dt>Kandidatens OK för uppdraget</dt><dd>${m.kandidatOk&&!m.kandidatOk.aterkallatAt?`Ja, ${t(m.kandidatOk.kalla||"registrerat")}${m.kandidatOk.at?" "+esc(fmt(m.kandidatOk.at)):""}${m.kandidatOk.ref?` (${t(oneLine(m.kandidatOk.ref,60))})`:""}`:m.kandidatOk?.aterkallatAt?`Återkallat ${esc(fmt(m.kandidatOk.aterkallatAt))}, ${t(m.kandidatOk.aterkallatKalla||"")}`:"Kontrollera konsultens uttryckliga besked i Historik."}</dd></div>
+    ${m.cvHamtat?`<div><dt>CV hämtat</dt><dd>${esc(fmt(m.cvHamtat.at))} via ${t(m.cvHamtat.kalla||"")}</dd></div>`:""}
     ${ct.tillganglig||c.tillganglig?`<div><dt>Tillgänglighet</dt><dd>${t(ct.tillganglig||c.tillganglig)}</dd></div>`:""}
     ${m.praktiskt?`<div><dt>Villkor för uppdraget</dt><dd>${t(m.praktiskt)}</dd></div>`:""}</dl></details>`;
 }
@@ -1686,6 +1728,7 @@ document.addEventListener("click",e=>{
 let partnerAreaFilter="";
 let partnerCreateRole="";
 let partnerRegisterDetails=false;
+let partnerCvFilter=false; // Bara konsulter med CV (Filip 9 december 2026)
 
 function partnerPublicProfileUrl(c){
   if(!c || c.linkedinVisible===false || typeof c.linkedin!=="string")return "";
@@ -1712,14 +1755,14 @@ function partnerRegisterRows(){
     const active=links.filter(link=>!link.dismissed&&stageOf(link)!=="avslutad");
     const recent=[...links].sort((a,b)=>(b.stageAt||b.updatedAt||"").localeCompare(a.stageAt||a.updatedAt||""))[0];
     const areas=[...new Set(links.map(m=>roles.get(m.roleId)?.category).filter(x=>typeof x==="string"&&x.trim()))];
-    return {c,links,active,recent,areas,contact:contactOf(c)};
+    return {c,links,active,recent,areas,contact:contactOf(c),cv:cvs.has(c.id)||Boolean(typeof c.cv==="string"&&c.cv.trim())||links.some(m=>m&&m.cvHamtat)};
   });
   return rows.sort((a,b)=>b.active.length-a.active.length||(a.c.name||"").localeCompare(b.c.name||"","sv"));
 }
 
 function partnerRegisterCard(row){
   const {c,links,active,recent,areas,contact}=row;
-  const cv=cvs.has(c.id)||Boolean(typeof c.cv==="string"&&c.cv.trim());
+  const cv=row.cv;
   const sub=[contact.tillganglig,BOLAG[contact.bolagsform]].filter(Boolean).map(t).join(" · ");
   const stage=recent?contactSub(recent)[0]:"";
   const extra=[
@@ -1729,7 +1772,7 @@ function partnerRegisterCard(row){
   ].filter(([,v])=>v!==undefined&&v!==null&&v!=="");
   return '<article class="p12-consultant item person-item"><div class="p12-consultant-main"><div class="tags"><strong>'+partnerPublicName(c)+'</strong>'+
     (sub?'<p>'+sub+'</p>':'')+'<p class="p12-consultant-count">'+active.length+' '+(active.length===1?'aktivt uppdrag':'aktiva uppdrag')+
-    (areas.length?' · '+areas.map(t).join(', '):'')+'</p></div>'+
+    (areas.length?' · '+areas.map(t).join(', '):'')+(cv?' · CV finns':'')+'</p></div>'+
     '<button type="button" class="ghost p12-open" data-opencand="'+esc(c.id)+'" aria-label="Öppna konsultkort för '+esc(c.name||"konsult")+'">Öppna konsultkort</button></div>'+
     (partnerRegisterDetails?'<dl class="p12-consultant-facts">'+extra.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+t(value)+'</dd></div>').join('')+'</dl>':'')+'</article>';
 }
@@ -1739,7 +1782,7 @@ function renderKonsulter(d){
   const rows=partnerRegisterRows(),q=sokQuery.trim().toLocaleLowerCase("sv");
   const areas=[...new Set(rows.flatMap(x=>x.areas))].sort((a,b)=>a.localeCompare(b,"sv"));
   if(partnerAreaFilter&&!areas.includes(partnerAreaFilter))partnerAreaFilter="";
-  const visible=rows.filter(({c,contact,areas})=>(!partnerAreaFilter||areas.includes(partnerAreaFilter))&&
+  const visible=rows.filter(({c,contact,areas,cv})=>(!partnerCvFilter||cv)&&(!partnerAreaFilter||areas.includes(partnerAreaFilter))&&
     (!q||[c.name,c.note,contact.tillganglig,BOLAG[contact.bolagsform],...areas].filter(Boolean).join(" ").toLocaleLowerCase("sv").includes(q)));
   const unavailable=arbetsdagFailed.has("candidates");
   const pending=!arbetsdagRead.has("candidates");
@@ -1749,7 +1792,8 @@ function renderKonsulter(d){
   d.innerHTML='<div class="page p12-register"><h1>Konsulter</h1><p class="lead">Sök bland konsultkorten du har tillgång till.</p>'+
     '<section class="p12-register-filters" aria-label="Filtrera konsulter"><label>Sök konsult<input id="ksok" type="search" placeholder="Namn, profiltext eller tillgänglighet" value="'+esc(sokQuery)+'"></label>'+
     (areas.length?'<label>Affärsområde för kopplade uppdrag<select id="p12-k-area"><option value="">Alla områden</option>'+
-      areas.map(a=>'<option value="'+esc(a)+'"'+(a===partnerAreaFilter?' selected':'')+'>'+t(a)+'</option>').join('')+'</select></label>':'')+'</section>'+
+      areas.map(a=>'<option value="'+esc(a)+'"'+(a===partnerAreaFilter?' selected':'')+'>'+t(a)+'</option>').join('')+'</select></label>':'')+
+    '<label class="px-job-check"><input type="checkbox" id="p12-k-cv"'+(partnerCvFilter?' checked':'')+'> Bara konsulter med CV ('+rows.filter(x=>x.cv).length+')</label></section>'+
     '<div class="p12-register-bar"><strong>'+(!pending&&!unavailable?visible.length+' '+(visible.length===1?'konsult':'konsulter'):'Konsultkort')+'</strong>'+
     '<button type="button" class="p12-list-toggle" data-partner-list-details aria-pressed="'+partnerRegisterDetails+'">'+(partnerRegisterDetails?'Dölj':'Visa')+' fler uppgifter</button></div>'+
     '<div class="p12-consultant-list">'+html+'</div></div>';
@@ -1781,7 +1825,9 @@ function renderPartnerCreate(d){
 
 document.addEventListener("change",event=>{
   const control=event.target;
-  if(control.id==="p12-k-area"&&view==="konsulter"){
+  if(control.id==="p12-k-cv"&&view==="konsulter"){
+    partnerCvFilter=control.checked;renderKonsulter($("#detail"));document.getElementById("p12-k-cv")?.focus();
+  }else if(control.id==="p12-k-area"&&view==="konsulter"){
     partnerAreaFilter=control.value;renderKonsulter($("#detail"));document.getElementById("p12-k-area")?.focus();
   }else if(control.id==="p12-create-role"&&view==="skapa"){
     partnerCreateRole=control.value;const b=document.querySelector("[data-partner-new]");if(b)b.disabled=!partnerCreateTarget(partnerCreateRole);
@@ -2820,7 +2866,7 @@ function pxJobBody(){
     row.ownActivity=pxPersonalActivity(row);
     return row;
   }).filter(row=>pxJobsList.archive||!hiddenRole(row.role)&&!sistaDagPasserad(row.role)||
-    row.ownActivity&&!partArk(row.role)&&["ny","pagar","presenterad","utgangen"].includes(row.role.status));
+    row.ownActivity&&!partArk(row.role)&&["ny","pagar","presenterad","utgangen"].includes(row.role.status)&&(!pxRolePassed(row.role)||(row.counts.steps.submitted||0)>0));
   const terms=pxSearchText(pxJobsList.search).trim().split(/\s+/).filter(Boolean);
   const filtered=all.filter(row=>{
     if(pxJobsList.area && row.role.category!==pxJobsList.area || pxJobsList.withCandidates&&!row.counts.total)return false;
@@ -3273,6 +3319,11 @@ async function addComment(m,extra){
   const id=m.id+"__"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   try{await db.doc("kommentarer/"+id).set({matchId:m.id,roleId:m.roleId,candId:m.candId,av:userId,namn:userName||"Partner",at:nowIso(),synkad:false,...extra});
     const back=await db.doc("kommentarer/"+id).get();if(!back.exists){commentErr[m.id]="Kommentaren kunde inte bekräftas vid återläsning. Texten ligger kvar.";return false;}
+    const pxTxt=String((extra&&extra.text)||"");
+    if(/(^|[\s(])@[\p{L}\d_-]{2,30}/u.test(pxTxt)){   // chatten 3 december: @namn plingar
+      try{const r=roles.get(m.roleId);await db.doc("pingar/ping_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)).set({nyckel:"kommentar:"+id,typ:"kommentar",roleId:m.roleId||"",ref:r?.ref||"",rollTitel:r?.title||"",matchId:m.id,candId:m.candId||"",candName:cands.get(m.candId)?.name||m.candName||"",kommentarId:id,kommentarText:pxTxt.slice(0,300),fran:userId,franNamn:userName||"partnern",riktning:"till-filip",vy:"ats-tomas",at:nowIso(),status:"ny"});toast("Plingat.");}
+      catch(e){toast("Kommentaren är sparad, men plinget gick inte iväg.");}
+    }
     return true;}
   catch(e){commentErr[m.id]=`Kommentaren sparades inte (${e.code||"fel"}). Texten ligger kvar, försök igen.`;return false;}
 }
@@ -3394,4 +3445,10 @@ async function resolveNames(user){const ids=[...new Set([...comments.values()].m
   function visa(){D.forEach(function(k){document.body.classList.toggle("dolj-"+k,!!dolt[k]);var b=document.querySelector('[data-dolj="'+k+'"]');if(b)b.setAttribute("aria-pressed",String(!dolt[k]));});}
   document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-dolj]");if(!b)return;dolt[b.dataset.dolj]=!dolt[b.dataset.dolj];try{localStorage.setItem("konsult.dolj",JSON.stringify(dolt));}catch(err){}visa();});
   visa();})();
+</script>
+<script>
+// Remsan (prov 1 december): sortering på antal steg i uppdragets kandidatlista och omritning när stegen ändras.
+document.addEventListener("click",e=>{const b=e.target.closest("[data-px-sortsteg]");if(!b)return;e.preventDefault();const id=b.dataset.pxSortsteg;const st=pxRoleListState.get(id)||{filter:"aktiva",page:0};st.steg=!st.steg;pxRoleListState.set(id,st);renderDetail();});
+document.addEventListener("ats-remsa",()=>{try{renderDetail();}catch(e){}});
+document.addEventListener("ats-allstar",()=>{try{renderDetail();}catch(e){}});
 </script>

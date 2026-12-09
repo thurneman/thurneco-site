@@ -30,6 +30,29 @@
   var CV_BUCKET = CFG.CV_BUCKET || "cv";
   var EXTRA_SELF_KEYS = (Array.isArray(CFG.EGNA_BESTALLARNYCKLAR) ? CFG.EGNA_BESTALLARNYCKLAR : [])
     .map(function (x) { return String(x || "").trim(); }).filter(Boolean);
+
+  // Djuplänk genom inloggningen (Filips order 1 december 14.00, punkt 5): adressens #match=, #kandidat= med flera
+  // sparas före inloggningen, följer med i inloggningslänken som ?till= och sätts tillbaka efteråt.
+  // Länken går också till den vy mottagaren arbetar i: partnern till /ats/tomas/, ägaren till /ats/.
+  var TILL_KEY = "ats.till.v1", TILL_RE = /^(match|cand|role|annonser|kandidat|uppdrag|profil)=[^#\s]{1,320}$/;
+  function tillFranAdress() { var h = String(location.hash || "").slice(1); try { h = decodeURIComponent(h); } catch (e) {} return TILL_RE.test(h) ? h : ""; }
+  function tillSpara() { var t = tillFranAdress(); if (!t) return; try { localStorage.setItem(TILL_KEY, JSON.stringify({ t: t, at: Date.now() })); } catch (e) {} }
+  function tillRedirect() { var t = tillFranAdress(); return location.origin + location.pathname + (t ? "?till=" + encodeURIComponent(t) : ""); }
+  function tillHamta() {
+    var t = "";
+    try { var u = new URL(location.href); t = u.searchParams.get("till") || ""; if (u.searchParams.has("till")) { u.searchParams.delete("till"); history.replaceState(history.state, "", u.pathname + u.search + location.hash); } } catch (e) {}
+    if (!t) { try { var s = JSON.parse(localStorage.getItem(TILL_KEY) || "null"); if (s && Date.now() - s.at < 3600000) t = s.t; } catch (e) {} }
+    try { localStorage.removeItem(TILL_KEY); } catch (e) {}
+    return TILL_RE.test(t) ? t : "";
+  }
+  function tillOversatt(t, mal) {
+    var m = /^([a-z]+)=(.+)$/.exec(t || ""); if (!m) return "";
+    var k = m[1], v = m[2];
+    if (mal === "partner") k = ({ match: "kandidat", role: "uppdrag", cand: "profil" })[k] || k;
+    else k = ({ kandidat: "match", uppdrag: "role", profil: "cand" })[k] || k;
+    var ok = mal === "partner" ? /^(kandidat|uppdrag|profil)$/ : /^(match|cand|role|annonser)$/;
+    return ok.test(k) ? k + "=" + v : "";
+  }
   var PAGE = 1000;   // PostgREST:s standardtak per svar i Supabase
   var IN_CHUNK = 50; // id per in-fråga
 
@@ -143,7 +166,7 @@
       "belagt:jl:belagt saknas:jl:saknas verifiera:jl:verifiera praktiskt:t:praktiskt praktisktStatus:t:praktiskt_status " +
       "rekommendation:t:rekommendation dismissed:b:dismissed preliminar:b:preliminar spets:b:spets svar:j:svar kalibrering:t:kalibrering " +
       "kundsvar:j:kundsvar partnerBedomning:j:partner_bedomning recruiterSpeglat:j:recruiter_speglat source:t:source runAt:ts:run_at " +
-      "runBy:t:run_by createdAt:ts:created_at updatedAt:ts:updated_at"),
+      "runBy:t:run_by skallkrav:j:skallkrav kandidatOk:j:kandidat_ok cvHamtat:j:cv_hamtat createdAt:ts:created_at updatedAt:ts:updated_at"),
     ko: M("chatt:t:chatt typ:t:typ prio:t:prio status:t:status roleIds:a:role_ids go:t:go prompt:t:prompt resultat:t:resultat " +
       "utkast:j:utkast delar:j:delar bestallningar:j:bestallningar sourceMailId:t:source_mail_id batchId:t:batch_id " +
       "skapadAt:ts:skapad_at skapadAv:t:skapad_av klarAt:ts:klar_at createdAt:ts:created_at updatedAt:ts:updated_at"),
@@ -366,7 +389,7 @@
       if (btn) btn.disabled = true;
       info.textContent = "Skickar …";
       try {
-        var r = await sb.auth.signInWithOtp({ email: adr, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
+        var r = await sb.auth.signInWithOtp({ email: adr, options: { emailRedirectTo: tillRedirect(), shouldCreateUser: false } });
         if (r.error) throw r.error;
         info.textContent = "Klart. Mejlet är skickat till " + adr + ". Klicka på länken i mejlet på den här enheten, eller skriv koden från mejlet här.";
         visaKodfalt(adr);
@@ -392,10 +415,20 @@
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { flowType: "implicit", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
+    // Testvyns spärr (Filip 1 december 14.32, ord 2 december 01.53): det som når utanför databasen är avstängt här.
+    // InMail och kontakt, partnerns svar till kandidat, ping till partnern, hämta telefonnummer, generera kandidater och hemsidans annonser.
+    if (CFG.TESTVY_SPARR) (function (s) {
+      var TAB = { kontaktbestallningar: 1, pingar: 1, partnersvar: 1 };
+      var RPC = /^(telefon_hamta|ats_generera|ats_hemsida_(satt|stang|annons_satt))$/;
+      var stopp = function () { var e = new Error("Avstängt i testvyn. Det här skickar eller hämtar något på riktigt och görs bara i den skarpa vyn."); e.code = "TESTVY"; try { var t = document.getElementById("ats-testvy-stopp"); if (!t) { t = document.createElement("div"); t.id = "ats-testvy-stopp"; t.style.cssText = "position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:99999;background:#7a4b00;color:#fff;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px"; document.body.appendChild(t); } t.textContent = e.message; clearTimeout(t._h); t._h = setTimeout(function () { t.remove(); }, 4000); } catch (x) {} throw e; };
+      var from0 = s.from.bind(s), rpc0 = s.rpc.bind(s);
+      s.from = function (t) { var b = from0(t); if (TAB[t]) ["insert", "update", "upsert", "delete"].forEach(function (m) { b[m] = stopp; }); return b; };
+      s.rpc = function (n, a) { if (RPC.test(n)) stopp(); return rpc0(n, a); };
+    })(sb);
     wireLogin();
     var session = null;
     try { session = (await sb.auth.getSession()).data.session; } catch (e) { session = null; }
-    if (!session || !session.user) { showLogin(""); return; }
+    if (!session || !session.user) { tillSpara(); showLogin(""); return; }
     var email = String(session.user.email || "").toLowerCase();
     var anv = null;
     try {
@@ -406,6 +439,10 @@
       return;
     }
     if (!anv || anv.aktiv === false) { showLogin("Inloggad som " + email + ", men kontot har ingen behörighet i ATS:et.", { hideForm: true, showLogout: true }); return; }
+    var till = tillHamta() || tillFranAdress();
+    if (VY === "agare" && anv && anv.aktiv !== false && anv.roll === "partner") { var tp = tillOversatt(till, "partner"); location.replace(location.origin + (CFG.PARTNER_SIDA || "/ats/tomas/") + (tp ? "#" + tp : "")); return; }
+    if (VY === "partner" && !CFG.BARA_VISA_SOM && anv && anv.aktiv !== false && anv.roll === "agare") { var ta = tillOversatt(till, "agare"); location.replace(location.origin + (CFG.AGARE_SIDA || "/ats/") + (ta ? "#" + ta : "")); return; }
+    if (till && !tillFranAdress()) { var tv = tillOversatt(till, VY); if (tv) history.replaceState(history.state, "", location.pathname + location.search + "#" + tv); }
     if (VY === "agare" && anv.roll !== "agare") { showLogin("Den här vyn är bara för ägaren. Partnervyn finns under /ats/tomas/.", { hideForm: true, showLogout: true }); return; }
     if (VY === "partner" && anv.roll !== "partner") { showLogin("Partnervyn visar bara data för partnerkonton. Ägaren använder /ats/.", { hideForm: true, showLogout: true }); return; }
     var selfKeys = [email].concat(EXTRA_SELF_KEYS.map(function (k) { return k.toLowerCase(); }));
@@ -1142,6 +1179,7 @@
   };
   // Mappningsfunktionerna exponeras för test och felsökning (inga nycklar eller data)
   window.ATS_RUNTIME = Object.freeze({
+    ready: ready,
     // Tomas vy: databasfunktion och vy som den inloggade partnern (Listan och Generera kandidater). Ingen Visa som här.
     rpc: function (namn, arg) { return sb.rpc(namn, arg); },
     vyrad: function (namn) { return sb.from(namn).select("*"); },
