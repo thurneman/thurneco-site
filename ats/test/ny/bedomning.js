@@ -20,8 +20,11 @@
     if (m && m.praktisktStatus === "stopp" || m && m.praktiskt_status === "stopp") n += 1;
     return { s: s, z: z, n: n, y: s + z + arr(m && m.saknas).length };
   }
+  // Har domaren dömt per skallkrav gäller den bilden, och ingen etikett sätts: slutbedömningen gör människan (Filip 10 dec 2026).
+  function dom(m) { var k = m && (m.skallkrav || (m.extra && m.extra.skallkrav)); if (typeof k === "string") { try { k = JSON.parse(k); } catch (e) { k = null; } } k = k && k.krav; return Array.isArray(k) && k.length ? k : null; }
   function etikett(m) {
     var u = uttalad(m); if (u) return u;
+    if (dom(m)) return "";
     var f = siffror(m);
     if (!f.y) return "";
     if (f.n > 0) return "Inte relevant";
@@ -29,6 +32,8 @@
     return "Stark";
   }
   function rad(m) {
+    var k = dom(m);
+    if (k) { var c = function (st) { return k.filter(function (x) { return x.status === st; }).length; }; return c("belagt") + " av " + k.length + " skallkrav styrkta" + (c("delvis") ? ", " + c("delvis") + " delvis" : "") + (c("saknas") ? ", " + c("saknas") + " saknas" : "") + (c("okant") ? ", " + c("okant") + " okända" : ""); }
     var f = siffror(m);
     if (!f.y) return "Skallkraven är inte bedömda än";
     return f.s + " av " + f.y + " skallkrav styrkta, " + f.z + " okända, " + f.n + " hinder";

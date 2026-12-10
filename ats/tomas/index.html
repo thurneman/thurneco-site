@@ -567,7 +567,7 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <style>.px-kr-wrap{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 8px}.px-kr{display:inline-flex;gap:3px}.px-kr i{width:22px;height:8px;border-radius:4px;background:#3a4856;display:inline-block}.px-kr i.px-kr-ok{background:#2e9e5b}.px-kr i.px-kr-del{background:#d4a017}.px-kr i.px-kr-nej{background:#c0392b}.px-kr-n{font-size:12px;color:var(--muted,#9aa)}.px-hyg{font-size:12px;border:1px solid #3a4856;border-radius:999px;padding:1px 8px;color:var(--muted,#9aa);white-space:nowrap}.px-hyg.on{border-color:#2e9e5b;color:#2e9e5b}.px-prof{margin:2px 0 6px;font-size:14px;line-height:1.4}.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
 <script src="../remsa.js?v=rm1202"></script> <!-- remsan på konsultkortet -->
 <script src="../allstar.js?v=as1202"></script> <!-- All star, sätts av systemet -->
-<script src="../bedomning.js?v=bd1203"></script> <!-- bedömningsraden -->
+<script src="../bedomning.js?v=bd1210"></script> <!-- bedömningsraden -->
 <script>
 // Recruiter-länken visas aldrig för partnern (Filips order 1 december 14.20 punkt 8, nattorder 3 december C5). Datat ligger kvar så att Föreslå fungerar.
 const pxRecruiterLank=u=>/linkedin\.com\/talent\//i.test(String(u||""));
@@ -1304,7 +1304,9 @@ function pxPairBrief(r,m,c,card=false){
     const key=pxRequirementKey(note);
     if(!known.has(key) && !disputed.has(key))point("",note);
   }
-  const reasons=points.length?points.map(([label,value])=>`<p>${label?`<strong>${label}</strong> · `:""}${t(pxHel(value,400))}</p>`).join(""):""; // hela belägget, ingen etikett om bedömaren (Filip 9 dec 2026)
+  const domK=pxSkallkrav(m); // domarens bild: vad kandidaten är stark och svagare på, slutbedömningen gör människan (Filip 10 dec 2026)
+  const domRad=(rubrik,lista)=>lista.length?`<p><strong>${rubrik}</strong> ${lista.map(x=>t(oneLine(x.krav||"",90))).join(" · ")}</p>`:"";
+  const reasons=domK?domRad("Stark på:",domK.filter(x=>x.status==="belagt"))+domRad("Svagare på:",domK.filter(x=>x.status==="delvis"))+domRad("Saknas enligt underlaget:",domK.filter(x=>x.status==="saknas"))+domRad("Okänt, får frågas:",domK.filter(x=>x.status==="okant")):points.length?points.map(([label,value])=>`<p>${label?`<strong>${label}</strong> · `:""}${t(pxHel(value,400))}</p>`).join(""):""; // hela belägget, ingen etikett om bedömaren (Filip 9 dec 2026)
   const meter0=pxRequirementSummary(r,m);
   const meter=!card&&/Väntar på dom mot kraven|behöver kopplas till rätt skallkrav/.test(meter0)?"":meter0;
   const title=card?"<h3>Ur bakgrunden</h3>":"";
@@ -1384,7 +1386,7 @@ function pxRoleRows(r,rows){
   pxRoleListState.set(r.id,state);
   const cards=filtered.map(m=>{
     const c=cands.get(m.candId),pending=!!m.egen;
-    const skRad=pending?"":(()=>{const l=pxSkallkravLage(m);return l?`<p class="px-sk-rad small ${l.belagda===l.antal?"ok":l.saknas?"bad":""}">${t(l.belagda+" av "+l.antal+" skallkrav belagda"+(l.saknas?", saknas "+l.saknas:"")+(l.delvis?", delvis "+l.delvis:""))}</p>`:"";})();
+    const skRad=""; // antalet står en gång, i raden under namnet (Filip 10 dec 2026)
     const label=pending?m.candName:c?.name||m.candName;
     const link=pending?'data-px-own':'data-openm';
     const name=`<button class="tbtn px-match-name" type="button" ${link}="${esc(m.id)}">${t(label||"Namn saknas")}</button>`;
@@ -1519,7 +1521,7 @@ function pxRequirementCount(rows){
   return rows.filter(row=>row.status==="Belagt" || row.status==="Bekräftat i samtal").length;
 }
 function pxRequirementSummary(role, match){
-  if(pxSkallkrav(match)){const l=pxSkallkravLage(match);return `<div class="px-evidence"><meter min="0" max="${l.antal}" value="${l.belagda}" aria-label="Skallkrav belagda">${l.belagda} av ${l.antal}</meter><span>${t(l.rad)}</span></div>`;}
+  if(pxSkallkrav(match)){const l=pxSkallkravLage(match);return `<div class="px-evidence"><meter min="0" max="${l.antal}" value="${l.belagda}" aria-label="Skallkrav belagda">${l.belagda} av ${l.antal}</meter><span>${l.belagda} av ${l.antal} skallkrav styrkta</span></div>`;}
   const rows=pxRequirementRows(role,match);
   if(!rows.length)return pxExplicitZero(role.brief)?'<p class="px-d-muted">0 skallkrav enligt uppdragstexten.</p>':'<p class="px-d-muted">Skallkravens täckning är oklar.</p>';
   const n=pxRequirementCount(rows);
