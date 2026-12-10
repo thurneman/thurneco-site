@@ -3,7 +3,37 @@ const pxNotiser = (() => {
   const button = document.getElementById("px-notiser-knapp");
   const popup = document.getElementById("px-notiser-panel");
   const rail = document.getElementById("px-notisurval");
-  let actor = null, state, rows = [], selection = null, showRead = false;
+  let actor = null, state, rows = [], selection = null, showRead = false, toastItems = [];
+  // Notiser nere till höger som ligger kvar tills man klickar, flera i kö (Filip 10 dec 2026, partnerns önskemål).
+  const toastHost = document.createElement("div");
+  toastHost.id = "px-toasts"; toastHost.setAttribute("aria-live", "polite"); toastHost.setAttribute("aria-label", "Nya händelser");
+  document.body.appendChild(toastHost);
+  function paintToasts() {
+    const unread = state ? rows.filter(r => !r.read && state.get("toast." + r.key) !== "1") : [];
+    const items = [];
+    for (const r of unread.filter(r => r.kind === "replies")) items.push({keys:[r.key], open:r.key, title:r.title + " har svarat", detail:r.detail});
+    for (const r of unread.filter(r => r.kind === "deadline")) items.push({keys:[r.key], open:r.key, title:r.detail, detail:r.title});
+    const byRole = new Map();
+    for (const r of unread.filter(r => r.kind === "matches")) { if (!byRole.has(r.role)) byRole.set(r.role, []); byRole.get(r.role).push(r); }
+    for (const list of byRole.values()) items.push({keys:list.map(r => r.key), open:list[0].key, title:list.length === 1 ? "En ny kandidat har anlänt" : list.length + " nya kandidater har anlänt", detail:list[0].detail});
+    const nya = unread.filter(r => r.kind === "roles");
+    if (nya.length) items.push({keys:nya.map(r => r.key), open:nya[0].key, title:nya.length === 1 ? "Ett nytt uppdrag i dag" : nya.length + " nya uppdrag i dag", detail:nya.length === 1 ? nya[0].title : ""});
+    toastItems = items;
+    const shown = items.slice(0, 4), rest = items.length - shown.length;
+    const html = shown.map((it, i) => '<div class="px-toast"><button type="button" class="px-toast-main" data-toast-open="' + i + '"><strong>' + t(it.title) + '</strong>' +
+      (it.detail ? '<small>' + t(it.detail) + '</small>' : '') + '</button><button type="button" class="px-toast-x" data-toast-x="' + i + '" aria-label="Stäng notisen">×</button></div>').join("") +
+      (rest > 0 ? '<button type="button" class="px-toast-more" data-toast-more="">' + rest + (rest === 1 ? " notis till" : " notiser till") + '</button>' : '');
+    if (toastHost._html !== html) { toastHost.innerHTML = html; toastHost._html = html; }
+  }
+  toastHost.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || !state) return;
+    if (b.hasAttribute("data-toast-more")) { setTimeout(() => { paint(); openMenu(true); }, 0); return; }
+    const opens = b.dataset.toastOpen !== undefined, it = toastItems[Number(opens ? b.dataset.toastOpen : b.dataset.toastX)];
+    if (!it) return;
+    for (const k of it.keys) state.put("toast." + k, "1");
+    if (opens) { const row = rows.find(r => r.key === it.open); if (row) openRow(row, visibleGroup(row.kind)); }
+    paint();
+  });
 
   function openMenu(on) {
     popup.hidden = !on;
@@ -52,6 +82,7 @@ const pxNotiser = (() => {
   function paint() {
     if (!host || !personalState(pxWorkActor())) {
       if (host) host.hidden = true;
+      rows = []; try { paintToasts(); } catch (e) {}
       return;
     }
     host.hidden = false;
@@ -68,6 +99,16 @@ const pxNotiser = (() => {
       reviewable:m => !m.dismissed && !pxClosedPair(m) && !hiddenRole(roles.get(m.roleId)) && !sistaDagPasserad(roles.get(m.roleId)),
       complete:teamReady
     }, state) : [];
+    try { if (ready && teamReady) for (const id of owned) { // kort tid kvar och kandidater som ingen tagit ställning till
+      const role = roles.get(id); if (!role || !pxVisibleCatalogRole(role)) continue;
+      const y = pxSvarsdag(role), left = y ? daysLeft(y) : null;
+      if (left === null || left < 0 || left > 3) continue;
+      const n = [...matches.values()].filter(m => m.roleId === id && !m.dismissed && !pxClosedPair(m) && cands.has(m.candId) && !pxOwnCandidate(m) && !["dialog","inskickad"].includes(procOf(m))).length;
+      if (!n) continue;
+      const key = JSON.stringify(["deadline", id, y, left]);
+      rows.push({kind:"deadline", key, role:id, title:pxRoleName(role), detail:(left === 0 ? "Svarsdag i dag" : left + (left === 1 ? " dag kvar" : " dagar kvar")) + ", " + n + (n === 1 ? " obehandlad kandidat" : " obehandlade kandidater"), at:new Date().setHours(0,0,0,0), read:state.get("read." + key) === "1"});
+    } } catch (e) { console.warn("notis kort tid", e); }
+    try { paintToasts(); } catch (e) { console.warn("notiser nere till höger", e); }
     const unread = rows.filter(row => !row.read).length;
     button.setAttribute("aria-label", unread ? "Notiser, " + unread + " olästa" : "Notiser");
     const count = document.getElementById("px-notis-antal");
@@ -76,7 +117,7 @@ const pxNotiser = (() => {
       const list = visibleGroup(kind);
       if (!list.length) return "";
       // New roles and candidates open a filtered work list. Replies also link directly to each conversation.
-      const links = kind === "replies" ? '<ul>' + list.map(r => '<li>' + rowButton(r) + acknowledger(r) + '</li>').join("") + '</ul>' : '';
+      const links = (kind === "replies" || kind === "deadline") ? '<ul>' + list.map(r => '<li>' + rowButton(r) + acknowledger(r) + '</li>').join("") + '</ul>' : '';
       return '<section><button type="button" class="px-notis-group" data-notis-group="' + kind + '">' +
         t(PartnerNotiser.groups[kind]) + ' <b>' + list.length + '</b></button>' + links + '</section>';
     }).join("");
@@ -89,7 +130,7 @@ const pxNotiser = (() => {
     const available = new Map(rows.map(r => [r.key, r]));
     const filtered = selection.keys.map(key => available.get(key)).filter(Boolean);
     if (!filtered.length || !["rollkort","matchning"].includes(view)) { clearSelection(); return; }
-    const current = filtered.find(row => row.kind === "roles" ? view === "rollkort" && row.role === selected : view === "matchning" && row.match === focusPick[selected]);
+    const current = filtered.find(row => (row.kind === "roles" || row.kind === "deadline") ? view === "rollkort" && row.role === selected : view === "matchning" && row.match === focusPick[selected]);
     if (!current) { clearSelection(); return; }
     if (!filtered.some(r => r.key === selection.current && r.match === current.match && r.role === current.role)) selection.current = current.key;
     rail.hidden = false; document.getElementById("main").classList.add("has-notisurval");
@@ -102,7 +143,7 @@ const pxNotiser = (() => {
     const nextSelection = {kind:row.kind, keys:list.map(r => r.key), current:row.key};
     openMenu(false);
     selection = nextSelection;
-    if (row.kind === "roles") openRole(row.role); else openMatch(row.match);
+    if (row.kind === "roles" || row.kind === "deadline") openRole(row.role); else openMatch(row.match);
     if (row.kind === "replies" && view === "matchning" && focusPick[row.role] === row.match) {
       selectTab("dialog", false);
       const entries = [...document.querySelectorAll("#panel-dialog [data-notis-historik]")];

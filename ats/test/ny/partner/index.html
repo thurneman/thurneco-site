@@ -68,7 +68,7 @@ body.ats-visa-som.px-shell .px-jobs input[data-px-jfilter]{pointer-events:auto}
 .px-call-source{display:block}.px-req-row .tbtn{display:block;margin-top:.3rem}.px-pair-brief h3{margin:0 0 .3rem;font-size:1rem}.px-to-complete{margin:.45rem 0}.px-to-complete ul{margin:.15rem 0;padding-inline-start:1.15rem}.px-to-complete li{margin:.18rem 0}.px-upload input{width:1px;height:1px;opacity:0;position:absolute}.px-upload:focus-within{outline:2px solid currentColor}.px-submission>summary{cursor:pointer;padding:.65rem 0;font-weight:650}.px-pair-brief p{margin:.25rem 0;font-size:.9rem}.px-choice-mark{color:var(--fg);font-size:.9rem}.px-match-name{font:inherit;text-align:left}
 .px-submission .px-d-facts{margin-top:.75rem}.px-submission details{margin:.65rem 0}
 </style><style>
-.px-role-time{display:inline-flex;align-items:baseline;gap:.35em;line-height:1.4}
+.px-role-time{display:inline-flex;align-items:baseline;gap:.35em;line-height:1.4}.px-role-time.px-dl-skriven{color:#86d2bf;font-weight:600}.px-role-time.px-dl-regel{color:#e5c07b;font-weight:600}
 .px-role-clock{position:relative;display:inline-block;flex:none;align-self:center;width:.88em;height:.88em;border:1.4px solid currentColor;border-radius:50%;box-sizing:border-box}
 .px-role-clock::before{content:"";position:absolute;left:42%;top:16%;height:36%;width:25%;border-left:1px solid currentColor;border-bottom:1px solid currentColor}
 .px-job-tools{display:flex;align-items:flex-end;gap:.65rem 1rem;flex-wrap:wrap;margin:.75rem 0 1rem}
@@ -510,7 +510,7 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 .px-req-count{font-size:1.12rem}
 .px-req-summary{color:var(--fg);font-weight:600}
 </style>
-<link rel="stylesheet" href="partner-notiser.css?v=1">
+<link rel="stylesheet" href="partner-notiser.css?v=2">
 <header class="topbar px-topbar">
   <div class="px-top">
     <div class="px-brand"><b class="px-mark" aria-hidden="true">T</b><span>ATS <strong>Tomas</strong></span></div>
@@ -560,8 +560,8 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script> <!-- supabase -->
-<script src="partner-notiser.js?v=1"></script>
-<script src="partner-notiser-ui.js?v=1"></script>
+<script src="partner-notiser.js?v=2"></script>
+<script src="partner-notiser-ui.js?v=2"></script>
 <script src="config.js"></script> <!-- supabase -->
 <script src="ats-runtime.js?v=sk1204"></script> <!-- supabase -->
 <style>.px-kr-wrap{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 8px}.px-kr{display:inline-flex;gap:3px}.px-kr i{width:22px;height:8px;border-radius:4px;background:#3a4856;display:inline-block}.px-kr i.px-kr-ok{background:#2e9e5b}.px-kr i.px-kr-del{background:#d4a017}.px-kr i.px-kr-nej{background:#c0392b}.px-kr-n{font-size:12px;color:var(--muted,#9aa)}.px-hyg{font-size:12px;border:1px solid #3a4856;border-radius:999px;padding:1px 8px;color:var(--muted,#9aa);white-space:nowrap}.px-hyg.on{border-color:#2e9e5b;color:#2e9e5b}.px-prof{margin:2px 0 6px;font-size:14px;line-height:1.4}.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
@@ -1639,11 +1639,12 @@ function pxRoleDays(role){
   const date=due.ymd || (assumed?role.deadlineAntagen:""),left=daysLeft(date);
   if(!date || !Number.isFinite(left))return "Svarsdag saknas";
   const countdown=left===0?"Svarsdag i dag":left<0?Math.abs(left)+(left===-1?" dag":" dagar")+" sedan sista svarsdag":left+(left===1?" dag":" dagar")+" kvar";
-  return [countdown,dayLabel(date),assumed?"antagen svarsdag":""].filter(Boolean).join(" · ");
+  return [countdown,dayLabel(date),assumed?"satt efter regel":"enligt uppdraget"].filter(Boolean).join(" · ");
 }
 function pxRoleDaysHTML(role){
   const value=pxRoleDays(role);
-  return value?'<span class="px-role-time"><i class="px-role-clock" aria-hidden="true"></i>'+t(value)+'</span>':"";
+  const regel=/satt efter regel$/.test(value),skriven=/enligt uppdraget$/.test(value); // färg visar var datumet kommer ifrån (Filip 10 dec 2026)
+  return value?'<span class="px-role-time'+(regel?" px-dl-regel":skriven?" px-dl-skriven":"")+'" title="'+(regel?"Datumet står inte i uppdraget. Det är satt efter regel: publicering plus sju dagar.":skriven?"Datumet står i uppdraget.":"")+'"><i class="px-role-clock" aria-hidden="true"></i>'+t(value)+'</span>':"";
 }
 function pxRoleCandidates(role){
   if(!pxJobVisible(role))return [];

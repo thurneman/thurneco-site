@@ -2,8 +2,8 @@
 
 const PartnerNotiser = (() => {
   const stockholmDay = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Stockholm", year:"numeric", month:"2-digit", day:"2-digit"});
-  const groups = {roles:"Nya uppdrag i dag", matches:"Nya kandidater till mina uppdrag", replies:"Svar på mina meddelanden"};
-  const order = ["replies", "matches", "roles"];
+  const groups = {roles:"Nya uppdrag i dag", matches:"Nya kandidater till mina uppdrag", replies:"Svar på mina meddelanden", deadline:"Kort tid kvar, obehandlade kandidater"};
+  const order = ["replies", "deadline", "matches", "roles"];
   const makeKey = (...parts) => JSON.stringify(parts);
 
   // Store only identifiers and observation times. Acknowledging one event never overwrites another tab's decisions.
