@@ -1639,11 +1639,11 @@ function pxRoleDays(role){
   const date=due.ymd || (assumed?role.deadlineAntagen:""),left=daysLeft(date);
   if(!date || !Number.isFinite(left))return "Svarsdag saknas";
   const countdown=left===0?"Svarsdag i dag":left<0?Math.abs(left)+(left===-1?" dag":" dagar")+" sedan sista svarsdag":left+(left===1?" dag":" dagar")+" kvar";
-  return [countdown,dayLabel(date),assumed?"satt efter regel":"enligt uppdraget"].filter(Boolean).join(" · ");
+  return [countdown,dayLabel(date)].filter(Boolean).join(" · ");
 }
 function pxRoleDaysHTML(role){
   const value=pxRoleDays(role);
-  const regel=/satt efter regel$/.test(value),skriven=/enligt uppdraget$/.test(value); // färg visar var datumet kommer ifrån (Filip 10 dec 2026)
+  const harDag=!!value&&value!=="Svarsdag saknas",regel=harDag&&!effDeadline(role).ymd,skriven=harDag&&!regel; // bara färgen visar var datumet kommer ifrån: grönt står i uppdraget, gult är satt efter regel (Filip 10 dec 2026)
   return value?'<span class="px-role-time'+(regel?" px-dl-regel":skriven?" px-dl-skriven":"")+'" title="'+(regel?"Datumet står inte i uppdraget. Det är satt efter regel: publicering plus sju dagar.":skriven?"Datumet står i uppdraget.":"")+'"><i class="px-role-clock" aria-hidden="true"></i>'+t(value)+'</span>':"";
 }
 function pxRoleCandidates(role){
