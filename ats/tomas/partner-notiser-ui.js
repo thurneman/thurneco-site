@@ -12,6 +12,7 @@ const pxNotiser = (() => {
     const unread = state ? rows.filter(r => !r.read && state.get("toast." + r.key) !== "1") : [];
     const items = [];
     for (const r of unread.filter(r => r.kind === "replies")) items.push({keys:[r.key], open:r.key, title:r.title + " har svarat", detail:r.detail});
+    for (const r of unread.filter(r => r.kind === "applications")) items.push({keys:[r.key], open:r.key, title:r.title + " har sökt", detail:r.detail});
     for (const r of unread.filter(r => r.kind === "deadline")) items.push({keys:[r.key], open:r.key, title:r.detail, detail:r.title});
     const byRole = new Map();
     for (const r of unread.filter(r => r.kind === "matches")) { if (!byRole.has(r.role)) byRole.set(r.role, []); byRole.get(r.role).push(r); }
@@ -117,7 +118,7 @@ const pxNotiser = (() => {
       const list = visibleGroup(kind);
       if (!list.length) return "";
       // New roles and candidates open a filtered work list. Replies also link directly to each conversation.
-      const links = (kind === "replies" || kind === "deadline") ? '<ul>' + list.map(r => '<li>' + rowButton(r) + acknowledger(r) + '</li>').join("") + '</ul>' : '';
+      const links = (kind === "replies" || kind === "deadline" || kind === "applications") ? '<ul>' + list.map(r => '<li>' + rowButton(r) + acknowledger(r) + '</li>').join("") + '</ul>' : '';
       return '<section><button type="button" class="px-notis-group" data-notis-group="' + kind + '">' +
         t(PartnerNotiser.groups[kind]) + ' <b>' + list.length + '</b></button>' + links + '</section>';
     }).join("");

@@ -2,8 +2,8 @@
 
 const PartnerNotiser = (() => {
   const stockholmDay = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Stockholm", year:"numeric", month:"2-digit", day:"2-digit"});
-  const groups = {roles:"Nya uppdrag i dag", matches:"Nya kandidater till mina uppdrag", replies:"Svar på mina meddelanden", deadline:"Kort tid kvar, obehandlade kandidater"};
-  const order = ["replies", "deadline", "matches", "roles"];
+  const groups = {roles:"Nya uppdrag i dag", matches:"Nya kandidater till mina uppdrag", replies:"Svar på mina meddelanden", deadline:"Kort tid kvar, obehandlade kandidater", applications:"Nya ansökningar"};
+  const order = ["replies", "applications", "deadline", "matches", "roles"];
   const makeKey = (...parts) => JSON.stringify(parts);
 
   // Store only identifiers and observation times. Acknowledging one event never overwrites another tab's decisions.
@@ -52,6 +52,12 @@ const PartnerNotiser = (() => {
       if (!role || !c || c.dismissed || c.id !== m.candId || !c.name) continue;
       const common = {role:role.id, match:m.id, title:c.name, detail:data.roleTitle(role)};
       const identity = makeKey(m.roleId, m.id, m.candId);
+      // Någon har sökt själv, via sajten eller annonsen (Filip 10 dec 2026 kl 12.34).
+      if (m.stage === "ansokt") {
+        const sokt = data.stamp(m.stageAt, data.now);
+        if (sokt !== null && sokt <= data.now && stockholmDay.format(sokt) >= since)
+          rows.push({...common, kind:"applications", key:makeKey("application", m.id, m.roleId, m.candId), at:sokt});
+      }
       if (data.owned.has(role.id) && data.reviewable(m)) {
         let at = data.stamp(m.createdAt, data.now), observed = false;
         if (at === null && !m.createdAt) {
