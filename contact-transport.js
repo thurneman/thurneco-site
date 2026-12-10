@@ -62,6 +62,8 @@
    return jsonResponse(502,{ok:false});
   }
   if(files.some(f=>f.size>MAX_FILE))return jsonResponse(413,{ok:false});
+  /* Ansökan går också rakt in i ATS:et med CV (Filip 10 dec 2026). Mejlet nedan går som förut, och ett fel här stoppar aldrig inskicket. */
+  if(isApplication&&data.job_id&&!data.botcheck){try{await Promise.race([atsIn(data,files),new Promise(r=>setTimeout(r,20000))]);}catch{}}
   try{
    /* multipart/form-data, utan egen Content-Type så att webbläsaren sätter boundary. */
    const fd=new FormData();
@@ -77,6 +79,23 @@
   }catch{
    return jsonResponse(503,{ok:false});
   }
+ }
+
+ const SB='https://evdnpnjqfftfanjcatyw.supabase.co',SB_KEY='sb_publishable_NPmHHX9ENqCQ2vGqDN3yNg_1EON37Pa';   /* publik nyckel, samma som annonslistan */
+ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16));
+ const safeName=n=>{const s=String(n||'cv').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^_+|_+$/g,'');return (s||'cv').slice(-120);};
+ async function atsIn(data,files){
+  const h={apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`};
+  const out=[];
+  for(const f of files.slice(0,3)){
+   if(!/\.(pdf|doc|docx)$/i.test(f.name||''))continue;
+   const path=`ansokan/${uuid()}/${safeName(f.name)}`;
+   const type=f.type||(/\.pdf$/i.test(f.name)?'application/pdf':/\.docx$/i.test(f.name)?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/msword');
+   try{const r=await originalFetch(`${SB}/storage/v1/object/cv/${path}`,{method:'POST',headers:{...h,'Content-Type':type,'x-upsert':'false'},body:f});
+    if(r.ok)out.push({path,namn:f.name,typ:type});}catch{}
+  }
+  await originalFetch(`${SB}/rest/v1/rpc/ansokan_in`,{method:'POST',headers:{...h,'Content-Type':'application/json',Accept:'application/json'},
+   body:JSON.stringify({p:{name:data.name,email:data.email,phone:data.phone,linkedin:data.linkedin,message:String(data.message||'').slice(0,3000),jobId:data.job_id,files:out}})});
  }
 
  function jsonResponse(status,body){

@@ -249,6 +249,9 @@ html.nofa .ilink .ifb{display:inline-flex}
 .mrow{display:grid;grid-template-columns:52px 1fr;gap:12px;padding:10px 14px;border-top:1px solid var(--line);align-items:start}
 .mrow .name{font-weight:500;font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
 .mrow .name a{font-weight:400;font-size:12px}
+.kand-mark{font-size:11px;font-weight:500;padding:2px 7px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap}
+.kand-fokus{font-weight:700;min-width:26px;text-align:center}
+.kand-fokus.on{background:#e5c07b;color:#111;border-color:#e5c07b}
 .mrow .d{font-size:12px;color:var(--muted);display:grid;gap:2px;margin-top:4px}
 .mrow .d b{color:var(--fg);font-weight:500}
 .flag{display:inline-block;font-size:11px;border-radius:999px;padding:0 8px;border:1px solid var(--line-strong);color:var(--muted)}
@@ -1680,7 +1683,12 @@ function matchingHTML(){
 }
 // Kandidater: fritextsök över allt som står om personen i ATS:et (personposten, kontakter, matchningarnas belagt,
 // verifiera, saknas, praktiskt, rekommendation, roller, orter, kategorier). Alla ord måste träffa. Söker inte i CV-filer.
-let candQuery="",candLimit=150;
+let candQuery="",candLimit=150,candOnlyCv=false,candOnlySokt=false;
+// Filip 10 dec 2026 kl 12.20: kryssruta för kandidater med CV, bock på dem som sökt själva, "!" för huvudfokus som går före i kön.
+const candHasCv=c=>!!(c.cv||c.cvFil||c.cvText||c.cvOriginalId||c.cvId||c.cvHamtat);
+const SOKT_KALLOR=new Set(["form","jobbpost"]);
+const candSokt=c=>c.sokande===true||c.sokande==="true"||SOKT_KALLOR.has(c.source)||linksFor(c.id).some(m=>m.sokande===true||SOKT_KALLOR.has(m.source)||!!m.ansoktSjalv);
+const candFokus=c=>c.fokus===true||c.fokus==="true";
 const joinField=v=>Array.isArray(v)?v.map(x=>typeof x==="string"?x:JSON.stringify(x)).join(" "):(v==null?"":String(v));
 function candHay(c){
   const parts=[c.name,c.email,c.phone,c.linkedin,c.note,c.source,c.bolagsform,c.timpris,c.tillganglig,c.nastaKontakt,c.cv,c.ort,c.location];
@@ -1693,18 +1701,25 @@ function candSearch(q){
   const words=q.toLowerCase().split(/\s+/).filter(Boolean);
   const ids=bizPersonIds();let list=[...cands.values()].filter(c=>ids.has(c.id));
   if(words.length)list=list.filter(c=>{const h=candHay(c);return words.every(w=>h.includes(w));});
-  return list.sort((a,b)=>(a.name||"").localeCompare(b.name||"","sv"));
+  if(candOnlyCv)list=list.filter(candHasCv);
+  if(candOnlySokt)list=list.filter(candSokt);
+  return list.sort((a,b)=>(candFokus(b)-candFokus(a))||(a.name||"").localeCompare(b.name||"","sv"));
 }
 function candResultsHTML(){
   const list=candSearch(candQuery);
   const shown=list.slice(0,candLimit);
   const row=c=>{
     const bl=linksFor(c.id).filter(m=>roles.get(m.roleId)&&inBiz(roles.get(m.roleId)));
-    const links=bl.map(m=>{const r=roles.get(m.roleId);const sc=m.score!=null?` · ${m.score} %`:"";return`<span><a href="#" data-openm="${esc(m.id)}">${esc([r.ref,r.title].filter(Boolean).join(" "))}</a>${r.location?` ${esc(r.location)}`:""} · ${esc(STAGE_LABEL[stageOf(m)]||stageOf(m))}${sc}</span>`;}).join("");
+    const linkOne=m=>{const r=roles.get(m.roleId);const sc=m.score!=null?` · ${m.score} %`:"";const kr=m.skallkrav&&Array.isArray(m.skallkrav.krav)&&m.skallkrav.krav.length?` · ${m.skallkrav.krav.filter(k=>k.status==="belagt").length} av ${m.skallkrav.krav.length} skallkrav styrkta`:"";return`<span><a href="#" data-openm="${esc(m.id)}">${esc([r.ref,r.title].filter(Boolean).join(" "))}</a>${r.location?` ${esc(r.location)}`:""} · ${esc(STAGE_LABEL[stageOf(m)]||stageOf(m))}${sc}${kr}</span>`;};
+    const isAkt=m=>{const r=roles.get(m.roleId);return ACTIVE.has(r.status||"ny")&&!isPassed(r)&&stageOf(m)!=="avslutad";};
+    const akt=bl.filter(isAkt),ovr=bl.filter(m=>!isAkt(m));
+    const links=(akt.length?`<span><b>Aktiv matchning:</b></span>${akt.map(linkOne).join("")}`:"")+(ovr.length?`<span style="color:var(--faint)">${akt.length?"Tidigare":"Ingen aktiv matchning. Tidigare"}:</span>${ovr.map(linkOne).join("")}`:"");
+    const fok=candFokus(c);
+    const marks=`<button class="iconbtn kand-fokus${fok?" on":""}" type="button" data-fokus="${esc(c.id)}" title="${fok?"Huvudfokus, går före i kön. Klicka för att ta bort.":"Sätt som huvudfokus, går före i kön"}" aria-pressed="${fok}" ${canWrite?"":"disabled"}>!</button>${candSokt(c)?`<span class="kand-mark" title="Har sökt själv">✓ Sökt själv</span>`:""}${candHasCv(c)?`<span class="kand-mark" title="CV finns i ATS:et">CV</span>`:""}`;
     const nameEl=bl.length===1?`<a href="#" data-openm="${esc(bl[0].id)}" title="Öppna kandidatkortet på uppdraget">${esc(c.name||c.id)}</a>`:bl.length>1?`<a href="#" data-pickrole="${esc(c.id)}" title="Välj uppdrag">${esc(c.name||c.id)} ▾</a>`:`<span>${esc(c.name||c.id)}</span>`;
     const chooser=bl.length>1?`<div class="d" data-chooser="${esc(c.id)}" hidden><span><b>Välj uppdrag:</b></span>${bl.map(m=>{const r=roles.get(m.roleId);return`<button class="btn light small" type="button" data-openm="${esc(m.id)}">${esc([r.ref,r.title].filter(Boolean).join(" "))} · ${esc(STAGE_LABEL[stageOf(m)]||stageOf(m))}</button>`;}).join("")}</div>`:"";
     const snippet=[c.note,c.tillganglig?`Tillgänglig: ${c.tillganglig}`:"",c.timpris?`Timpris: ${c.timpris}`:""].filter(Boolean).join(" · ");
-    return`<div class="mrow"><span></span><div><div class="name">${nameEl}${liLink(c.linkedin)}${recLink(c)}<button class="iconbtn" type="button" data-cand="${esc(c.id)}" ${canWrite?"":"disabled"}>Redigera person</button></div>${chooser}
+    return`<div class="mrow"><span></span><div><div class="name">${nameEl}${marks}${liLink(c.linkedin)}${recLink(c)}<button class="iconbtn" type="button" data-cand="${esc(c.id)}" ${canWrite?"":"disabled"}>Redigera person</button></div>${chooser}
       ${snippet?`<div class="d"><span>${esc(snippet)}</span></div>`:""}${links?`<div class="d">${links}</div>`:`<div class="d"><span>Ingen koppling till något uppdrag.</span></div>`}</div></div>`;
   };
   return`<div class="meta" style="margin:0 0 6px"><span><b>${list.length}</b> av ${bizPersonIds().size} unika personer${biz==="all"?"":` i ${BIZ_LABEL[biz].toLowerCase()}`}${candQuery.trim()?` matchar "${esc(candQuery.trim())}"`:""}</span></div>
@@ -1715,7 +1730,8 @@ function candidatesHTML(){
   return`<div class="matching">
     <div><h1>Kandidater</h1>
       <p style="margin:8px 0 0;font-size:12px;color:var(--faint);max-width:80ch">Fritextsök på namn, erfarenhet, bransch, ort, teknik, uppdrag eller vad som helst som står om personen i ATS:et. Flera ord smalnar av sökningen. Passerade uppdrag göms i rollistan men personerna finns kvar här.</p>
-      <label class="search" style="display:block;margin-top:10px"><input id="kand-q" type="search" placeholder="Sök kandidat: namn, bransch, teknik, ort, uppdrag …" aria-label="Sök kandidat" value="${esc(candQuery)}" style="width:100%;max-width:60ch"></label></div>
+      <label class="search" style="display:block;margin-top:10px"><input id="kand-q" type="search" placeholder="Sök kandidat: namn, bransch, teknik, ort, uppdrag …" aria-label="Sök kandidat" value="${esc(candQuery)}" style="width:100%;max-width:60ch"></label>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px"><label class="showarch"><input type="checkbox" id="kand-cv" ${candOnlyCv?"checked":""}> Bara med CV</label><label class="showarch"><input type="checkbox" id="kand-sokt" ${candOnlySokt?"checked":""}> Bara de som sökt själva</label></div></div>
     <section id="kand-results">${candResultsHTML()}</section>
   </div>`;
 }
@@ -1723,8 +1739,12 @@ function wireCandidates(el){
   const q=el.querySelector("#kand-q");
   let t=null;
   q?.addEventListener("input",()=>{candQuery=q.value;candLimit=150;clearTimeout(t);t=setTimeout(()=>{const box=el.querySelector("#kand-results");if(box)box.innerHTML=candResultsHTML();neutralizeText(box);},120);});
+  const redraw=()=>{candLimit=150;const box=el.querySelector("#kand-results");if(box){box.innerHTML=candResultsHTML();neutralizeText(box);}};
+  el.querySelector("#kand-cv")?.addEventListener("change",e=>{candOnlyCv=e.target.checked;redraw();});
+  el.querySelector("#kand-sokt")?.addEventListener("change",e=>{candOnlySokt=e.target.checked;redraw();});
   el.onclick=e=>{
     const om=e.target.closest("[data-openm]");if(om){e.preventDefault();openMatchInProcess(om.dataset.openm);return;}
+    const fk=e.target.closest("[data-fokus]");if(fk){e.preventDefault();const c0=cands.get(fk.dataset.fokus);if(c0&&canWrite){const nx={...c0,fokus:!candFokus(c0),fokusAt:nowIso(),updatedAt:nowIso()};writeDoc("candidates",nx).then(ok=>{if(ok){cands.set(nx.id,nx);redraw();}});}return;}
     const pick=e.target.closest("[data-pickrole]");if(pick){e.preventDefault();const box=el.querySelector(`[data-chooser="${CSS.escape(pick.dataset.pickrole)}"]`);if(box)box.hidden=!box.hidden;return;}
     const c=e.target.closest("[data-cand]");if(c){e.preventDefault();openCandDrawer(cands.get(c.dataset.cand));return;}
     if(e.target.closest("[data-more]")){e.preventDefault();candLimit+=150;const box=el.querySelector("#kand-results");if(box)box.innerHTML=candResultsHTML();neutralizeText(box);}
