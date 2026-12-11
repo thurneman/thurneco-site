@@ -76,6 +76,7 @@ body.ats-visa-som.px-shell .px-jobs input[data-px-jfilter]{pointer-events:auto}
 .px-job-tools input[type=search],.px-job-tools select{padding:.55rem .7rem;max-width:100%;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:.5rem}
 .ats-visa-som .px-jobs input[data-px-jfilter]{pointer-events:auto}
 .px-job-check{display:inline-flex;align-items:center;gap:.4rem}
+.p12-register-filters label.px-job-check{display:inline-flex;align-self:end;min-height:44px}.p12-register-filters .px-job-check input{width:18px;height:18px;min-height:0;min-width:0;padding:0;flex:none}
 .px-job-names{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .55rem;margin:.35rem 0}
 .px-role-title,.px-person-chip{border:0;padding:.15rem 0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
 .px-person-chip{font-size:.9rem}.px-job-names summary,.px-role-source summary{cursor:pointer}
@@ -544,7 +545,7 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
 <div class="main" id="main">
   <aside class="roles" id="roles">
     <div class="todo-t" id="todo-t" hidden></div>
-    <label class="showarch"><input type="checkbox" id="show-arch"> Visa arkiverade och passerade <span id="arch-note"></span></label>
+    <label class="showarch" hidden style="display:none"><input type="checkbox" id="show-arch"> Visa arkiverade och passerade <span id="arch-note"></span></label>
     <div class="roles-list" id="roles-list"></div>
   </aside>
   <aside id="px-notisurval" aria-label="Urval från notiser" hidden></aside>
@@ -566,8 +567,8 @@ body.dolj-kside .page.kand2{grid-template-columns:1fr}body.dolj-kside .kand2 .ks
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script> <!-- supabase -->
-<script src="partner-notiser.js?v=3"></script>
-<script src="partner-notiser-ui.js?v=3"></script>
+<script src="partner-notiser.js?v=4"></script>
+<script src="partner-notiser-ui.js?v=4"></script>
 <script src="config.js"></script> <!-- supabase -->
 <script src="ats-runtime.js?v=sk1204"></script> <!-- supabase -->
 <style>.px-kr-wrap{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 8px}.px-kr{display:inline-flex;gap:3px}.px-kr i{width:22px;height:8px;border-radius:4px;background:#3a4856;display:inline-block}.px-kr i.px-kr-ok{background:#2e9e5b}.px-kr i.px-kr-del{background:#d4a017}.px-kr i.px-kr-nej{background:#c0392b}.px-kr-n{font-size:12px;color:var(--muted,#9aa)}.px-hyg{font-size:12px;border:1px solid #3a4856;border-radius:999px;padding:1px 8px;color:var(--muted,#9aa);white-space:nowrap}.px-hyg.on{border-color:#2e9e5b;color:#2e9e5b}.px-prof{margin:2px 0 6px;font-size:14px;line-height:1.4}.px-sk-rad{margin:0 0 6px;font-size:14px}.px-sk-rad.small{font-size:12px;margin:0 0 2px;color:var(--muted,#9aa)}.px-sk-rad.ok{color:#2e9e5b}.px-sk-rad.bad{color:#c0392b}.px-req-delvis .px-req-mark{color:#d68910}.px-req-saknas .px-req-mark{color:#c0392b}</style>
@@ -2972,7 +2973,7 @@ function renderPxJobs(d){
     '<label>Sök uppdrag eller konsult<input type="search" data-px-jsearch placeholder="TU474, FU048, titel, ort eller namn" value="'+esc(pxJobsList.search)+'"></label>'+
     '<label>Bransch<select data-px-jarea><option value="">Alla branscher</option>'+areas.map(area=>'<option value="'+esc(area)+'"'+(area===pxJobsList.area?' selected':'')+'>'+t(area)+'</option>').join("")+'</select></label>'+
     '<label class="px-job-check"><input type="checkbox" data-px-jfilter="withCandidates" '+(pxJobsList.withCandidates?"checked":"")+'> Bara med kandidater</label>'+
-    '<label class="px-job-check"><input type="checkbox" data-px-jfilter="archive" '+(pxJobsList.archive?"checked":"")+'> Ta med passerade och arkiverade</label></div><div id="px-j-results">'+pxJobBody()+'</div></section>';
+    '</div><div id="px-j-results">'+pxJobBody()+'</div></section>';
 }
 document.addEventListener("input",e=>{
   if(view!=="uppdrag"||!e.target.matches?.("[data-px-jsearch]"))return;

@@ -2,8 +2,10 @@
 
 const PartnerNotiser = (() => {
   const stockholmDay = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Stockholm", year:"numeric", month:"2-digit", day:"2-digit"});
-  const groups = {roles:"Nya uppdrag i dag", matches:"Nya kandidater till mina uppdrag", replies:"Svar på mina meddelanden", deadline:"Kort tid kvar, obehandlade kandidater", applications:"Nya ansökningar"};
-  const order = ["replies", "applications", "deadline", "matches", "roles"];
+  // Tre notiser räcker (Filip 11 dec 2026 kl 12.07): ping från Filip, kandidatsvar och CV inläst. Nya uppdrag, nya kandidater,
+  // kort tid kvar och ansökningar är borttagna som notiser.
+  const groups = {pings:"Filip har pingat dig", replies:"Kandidatsvar", cv:"CV inlästa"};
+  const order = ["pings", "replies", "cv"];
   const makeKey = (...parts) => JSON.stringify(parts);
 
   // Store only identifiers and observation times. Acknowledging one event never overwrites another tab's decisions.
@@ -33,10 +35,6 @@ const PartnerNotiser = (() => {
     for (const role of data.roles.values()) {
       if (!data.visible(role)) continue;
       openRoles.set(role.id, role);
-      const stamp = data.stamp(role.createdAt, data.now);
-      if (stamp !== null && stockholmDay.format(stamp) === today) {
-        rows.push({kind:"roles", key:makeKey("role", role.id), role:role.id, title:data.roleTitle(role), at:stamp});
-      }
     }
     const ownReplies = new Map();
     for (const reply of data.sentReplies) {
@@ -52,29 +50,25 @@ const PartnerNotiser = (() => {
       if (!role || !c || c.dismissed || c.id !== m.candId || !c.name) continue;
       const common = {role:role.id, match:m.id, title:c.name, detail:data.roleTitle(role)};
       const identity = makeKey(m.roleId, m.id, m.candId);
-      // Någon har sökt själv, via sajten eller annonsen (Filip 10 dec 2026 kl 12.34).
-      if (m.stage === "ansokt") {
-        const sokt = data.stamp(m.stageAt, data.now);
-        if (sokt !== null && sokt <= data.now && stockholmDay.format(sokt) >= since)
-          rows.push({...common, kind:"applications", key:makeKey("application", m.id, m.roleId, m.candId), at:sokt});
+      const mine = data.owned.has(role.id);
+      // CV inläst i ATS:et på ett av mina uppdrag.
+      if (mine && m.cvHamtat && m.cvHamtat.at) {
+        const cvAt = data.stamp(m.cvHamtat.at, data.now);
+        if (cvAt !== null && cvAt <= data.now && stockholmDay.format(cvAt) >= since)
+          rows.push({...common, kind:"cv", key:makeKey("cv", m.id, m.roleId, m.candId, cvAt), at:cvAt});
       }
-      if (data.owned.has(role.id) && data.reviewable(m)) {
-        let at = data.stamp(m.createdAt, data.now), observed = false;
-        if (at === null && !m.createdAt) {
-          const k = "seen." + identity, previous = state.get(k);
-          if (previous === null) state.put(k, state.get("baseline." + role.id) ? String(data.now) : "baseline");
-          const saved = state.get(k);
-          if (saved !== "baseline") { at = Number(saved); observed = true; }
-        }
-        if (at !== null && Number.isFinite(at) && at <= data.now && stockholmDay.format(at) >= since)
-          rows.push({...common, kind:"matches", key:makeKey("match", m.id, m.roleId, m.candId), at, observed});
+      // Kandidatsvar som registrerats på ett av mina uppdrag, oavsett vem som skickade.
+      if (mine && m.svar && m.svar.at) {
+        const svarAt = data.stamp(m.svar.at, data.now);
+        if (svarAt !== null && svarAt <= data.now && stockholmDay.format(svarAt) >= since)
+          rows.push({...common, kind:"replies", key:makeKey("svar", m.id, m.roleId, m.candId, svarAt), at:svarAt, historyAt:m.svar.at, registered:true});
       }
       const o = data.order(m);
       const ownOrder = o?.uid === data.actor && o.roleId === m.roleId && o.candId === m.candId && (!o.matchId || o.matchId === m.id) ? o : null;
       const receipt = data.stamp(ownOrder?.kvittens, data.now);
       const personalSends = ownReplies.get(makeKey(m.id, m.roleId, m.candId))?.slice() || [];
       if (receipt !== null) personalSends.push(receipt);
-      if (!personalSends.length) continue;
+      if (!personalSends.length || (mine && m.svar && m.svar.at)) continue;
       const thread = (c.kontakter || []).filter(k => k?.roleId === role.id && k.kanal === "inmail");
       const outgoing = thread.filter(k => k.riktning === "ut").map(k => data.stamp(k.at, data.now)).filter(s => s !== null);
       const known = new Set();
@@ -93,6 +87,16 @@ const PartnerNotiser = (() => {
       const replyAt = data.stamp(ownOrder?.svarAt, data.now);
       if (receipt !== null && replyAt !== null && replyAt >= receipt && !known.has(replyAt))
         rows.push({...common, kind:"replies", key:makeKey("reply", m.id, m.roleId, m.candId, replyAt), at:replyAt, historyAt:ownOrder.svarAt});
+    }
+    for (const p of (data.pings || [])) {
+      if (!p || p.riktning !== "till-partner" || !["ny","skickad"].includes(p.status)) continue;
+      const at = data.stamp(p.at, data.now);
+      if (at === null || at > data.now || stockholmDay.format(at) < since) continue;
+      const role = openRoles.get(p.roleId) || null, m = p.matchId ? data.matches.get(p.matchId) : null;
+      const c = m ? data.people.get(m.candId) : null;
+      if (!role && !m) continue;
+      rows.push({kind:"pings", key:makeKey("ping", p.id || p.nyckel || at), role:role ? role.id : (m ? m.roleId : ""), match:m && c ? m.id : "",
+        title:(c && c.name) || (role ? data.roleTitle(role) : "Uppdrag"), detail:(p.kommentarText ? String(p.kommentarText).slice(0, 80) : (c && role ? data.roleTitle(role) : "Uppdraget")), at});
     }
     if (data.complete) for (const id of data.owned) {
       if (openRoles.has(id) && !state.get("baseline." + id)) state.put("baseline." + id, "1");
