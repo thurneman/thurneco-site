@@ -1355,10 +1355,10 @@ function pxPairBrief(r,m,c,card=false){
   }
   const rate=contactOf(c).timpris,askRate=pxRequestsRate(r),knownRate=/\d/.test(rate||"");
   const priceLabel=knownRate?" · konsultkortets timpris "+oneLine(rate,36):"";
-  const label=askRate?"Kandidatens OK och timpris för uppdraget"+priceLabel:"Kandidatens OK för uppdraget";
+  const label="Timpris för uppdraget"+priceLabel; // kandidatens OK ligger utanför systemet, partnern hämtar det i sin trepartslösning (Filip 11 dec 2026)
   const draft=askRate?"ok-pris":"ok";
   const action=actor?`<button class="tbtn" type="button" data-px-section="historik" data-px-draft="${draft}" data-section-match="${esc(m.id)}">Notera besked</button>`:jump("historik","Öppna historik");
-  task(label,action);
+  if(askRate)task(label,action);
   return frame(tasks.length?'<div class="px-to-complete"><strong>Kvar inför presentation</strong><ul>'+tasks.join("")+'</ul></div>':"");
 }
 // Profilraden under namnet i listan: vad personen gör nu, ur kandidatens profiltext (Filip 9 dec 2026).
@@ -1373,7 +1373,7 @@ function pxKravSteg(m){
 function pxHygien(c,m){
   const cv=!!(c&&(cvs.has(c.id)||(typeof c.cv==="string"&&c.cv.trim())))||!!(m&&m.cvHamtat);
   const ok=!!(m&&m.kandidatOk&&!m.kandidatOk.aterkallatAt);
-  return '<span class="px-hyg'+(cv?" on":"")+'">CV '+(cv?"finns":"saknas")+'</span>'+(m?'<span class="px-hyg'+(ok?" on":"")+'">OK '+(ok?"finns":"saknas")+'</span>':"");
+  return '<span class="px-hyg'+(cv?" on":"")+'">CV '+(cv?"finns":"saknas")+'</span>';
 }
 function pxKravRemsa(m,c,medTal){
   const s=pxKravSteg(m),ok=s.filter(x=>x==="ok").length;
@@ -1646,7 +1646,7 @@ function pxSubmissionPanel(r,m,c){
     ${pxProof(m)}<p class="px-d-muted">Bedömarens formuleringar räknas som kravbelägg när de motsvarar ett listat krav ordagrant. Bedömningens kravversion framgår inte.</p>
     <dl class="px-d-facts"><div><dt>CV</dt><dd>${evidence}</dd></div><div><dt>Bolagsform</dt><dd>${value(BOLAG[form]||form)}</dd></div>
     ${ct.timpris?`<div><dt>Timpris på konsultkortet</dt><dd>${t(ct.timpris)}</dd></div>`:pxRequestsRate(r)?'<div><dt>Timpris för uppdraget</dt><dd>Efterfrågat. Uppgift saknas.</dd></div>':""}
-    <div><dt>Kandidatens OK för uppdraget</dt><dd>${m.kandidatOk&&!m.kandidatOk.aterkallatAt?`Ja, ${t(m.kandidatOk.kalla||"registrerat")}${m.kandidatOk.at?" "+esc(fmt(m.kandidatOk.at)):""}${m.kandidatOk.ref?` (${t(oneLine(m.kandidatOk.ref,60))})`:""}`:m.kandidatOk?.aterkallatAt?`Återkallat ${esc(fmt(m.kandidatOk.aterkallatAt))}, ${t(m.kandidatOk.aterkallatKalla||"")}`:"Kontrollera konsultens uttryckliga besked i Historik."}</dd></div>
+    
     ${m.cvHamtat?`<div><dt>CV hämtat</dt><dd>${esc(fmt(m.cvHamtat.at))} via ${t(m.cvHamtat.kalla||"")}</dd></div>`:""}
     ${ct.tillganglig||c.tillganglig?`<div><dt>Tillgänglighet</dt><dd>${t(ct.tillganglig||c.tillganglig)}</dd></div>`:""}
     ${m.praktiskt?`<div><dt>Villkor för uppdraget</dt><dd>${t(m.praktiskt)}</dd></div>`:""}</dl></details>`;
@@ -3105,7 +3105,7 @@ detail.addEventListener("click",e=>{
       const field=document.getElementById("ctext");
       if(field){
         const role=roles.get(m.roleId),ref=role?.ref||role?.title||"uppdraget";
-        const prompt="Konsultens besked om presentation för "+ref+": "+(section.dataset.pxDraft==="ok-pris"?"\nTimpris för uppdraget: ":"")+"\nKälla och datum: ";
+        const prompt=section.dataset.pxDraft==="ok-pris"?"Timpris för "+ref+": \nKälla och datum: ":"";
         if(!field.value.trim()){field.value=prompt;drafts[m.id]=prompt;saveDrafts();}
         field.scrollIntoView({block:"center"});field.focus({preventScroll:true});
       }
