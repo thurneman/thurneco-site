@@ -1401,7 +1401,9 @@ function pxKravSteg(m){
 function pxHygien(c,m){
   const cv=!!(c&&(cvs.has(c.id)||(typeof c.cv==="string"&&c.cv.trim())))||!!(m&&m.cvHamtat);
   const ok=!!(m&&m.kandidatOk&&!m.kandidatOk.aterkallatAt);
-  return '<span class="px-hyg'+(cv?" on":"")+'">CV '+(cv?"finns":"saknas")+'</span>';
+  const hf=c?cvFilFor(c):null; // CV går att ladda ner direkt där det står att det finns (Filip 11 dec 2026)
+  if(hf)return '<button type="button" class="px-hyg on" style="cursor:pointer;font:inherit" data-cv-ner="'+esc(hf.path)+'" data-cv-namn="'+esc(hf.namn)+'" data-cv-cand="'+esc(c.id)+'" title="Laddar ner '+esc(hf.namn)+'">CV finns · ladda ner</button>';
+  return '<span class="px-hyg'+(cv?" on":"")+'"'+(cv?' title="Bara text finns i ATS, originalfilen är inte hämtad. Texten står i konsultkortet under Kontakt, profil och historik."':"")+'>CV '+(cv?"finns som text":"saknas")+'</span>';
 }
 function pxKravRemsa(m,c,medTal){
   const s=pxKravSteg(m),ok=s.filter(x=>x==="ok").length;
