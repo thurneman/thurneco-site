@@ -87,7 +87,9 @@ const pxNotiser = (() => {
     const teamReady = pxTeamState.actor === actor && pxTeamState.phase === "ready";
     const owned = new Set([...(pxTeamRows()?.values() || [])].filter(r => r.owned_by_me === true).map(r => r.role_id));
     rows = ready ? PartnerNotiser.collect({
-      now:Date.now(), actor, roles, matches, people:cands, owned, pings:[...pings.values()],
+      now:Date.now(), actor, roles, matches, people:cands,
+      // Ingen uppdelning i hans och mitt (Filip 11 dec 2026 kl 12.13): notiser gäller alla uppdrag som syns i vyn.
+      owned:new Set([...roles.values()].filter(r => pxVisibleCatalogRole(r)).map(r => r.id)), pings:[...pings.values()],
       order:m => ordersState === "ok" ? findOrder(m) : null,
       sentReplies:arbetsdagRead.has("partnersvar") && !arbetsdagFailed.has("partnersvar") ? svarP.values() : [],
       roleTitle:pxRoleName, stamp:SenastInkomna.createdTime,
