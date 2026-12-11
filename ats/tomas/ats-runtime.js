@@ -453,6 +453,7 @@
     if (VY === "partner" && !CFG.BARA_VISA_SOM && !stannaPartner() && anv && anv.aktiv !== false && anv.roll === "agare") { var ta = tillOversatt(till, "agare"); location.replace(location.origin + (CFG.AGARE_SIDA || "/ats/") + (ta ? "#" + ta : "")); return; }
     if (till && !tillFranAdress()) { var tv = tillOversatt(till, VY); if (tv) history.replaceState(history.state, "", location.pathname + location.search + "#" + tv); }
     if (VY === "agare" && anv.roll !== "agare") { showLogin("Den här vyn är bara för ägaren. Partnervyn finns under /ats/tomas/.", { hideForm: true, showLogout: true }); return; }
+    if (VY === "partner" && anv.roll === "agare") { try { localStorage.removeItem("ats.stannaPartner"); } catch (e) {} location.replace(location.origin + (CFG.AGARE_SIDA || "/ats/")); return; }   // partnervyn bär inte ägarkonton än, ägaren går till stora vyn (11 dec 2026)
     if (VY === "partner" && anv.roll !== "partner") { showLogin("Partnervyn visar bara data för partnerkonton. Ägaren använder /ats/.", { hideForm: true, showLogout: true }); return; }
     var selfKeys = [email].concat(EXTRA_SELF_KEYS.map(function (k) { return k.toLowerCase(); }));
     ctx = { uid: session.user.id, email: email, anv: anv, roll: anv.roll, selfKeys: selfKeys, namn: anv.namn || "" };
