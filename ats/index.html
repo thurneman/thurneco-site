@@ -1,4 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name="robots" content="noindex,nofollow"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name="robots" content="noindex,nofollow"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.sa{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;line-height:1;margin-left:6px;vertical-align:middle;flex:none;border:1.5px solid currentColor}.sa-T{color:#98e5c9}.sa-F{color:#6ea8dc}.sa-B{color:#9aa7b2}
+</style></head><body>
 <title>ATS Filip</title>
 <style>/* supabase: inloggning */ html:not(.ats-inne) body>*:not(#ats-login):not(script):not(style){visibility:hidden!important} .ats-login{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);color:var(--fg)} .ats-login[hidden]{display:none!important} .ats-login-kort{width:100%;max-width:400px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r);padding:24px;display:grid;gap:12px} .ats-login-kort h1{font-size:18px;margin:0;font-weight:600} .ats-login-kort p{margin:0;color:var(--muted);font-size:14px;line-height:1.45} .ats-login-kort input{box-sizing:border-box;width:100%;background:var(--surface-2,var(--surface));color:var(--fg);border:1px solid var(--line-strong);border-radius:var(--r);padding:10px 12px;font:inherit} .ats-login-kort form{display:grid;gap:10px} .ats-login-kort .btn{justify-content:center} .ats-logout{font-size:12px;color:var(--muted);text-decoration:underline;white-space:nowrap;align-self:center} .ats-logout:hover{color:var(--fg)}</style> <!-- supabase -->
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -874,7 +875,7 @@ function renderRoles(){
       html+=`<button class="role" type="button" data-id="${esc(r.id)}" aria-current="${r.id===selected}">
         <span class="t">${r.ref?`<span class="rref">${esc(r.ref)}</span>`:""}${esc(r.title)}</span>
         ${r.location?`<span class="m">${esc(r.location)}</span>`:""}
-        <span class="c">${["1","2","3"].includes(r.prio)?prioHTML(r):""}${daysHTML(r)}${showStatus?`<span class="pill ${roleStatusClass(r)}">${esc(roleLabel(r))}</span>`:""}${n?`<span class="rcnt" title="Aktiva kandidater, avslutade räknas inte">${n} aktiva</span>`:""}</span>
+        <span class="c">${["1","2","3"].includes(r.prio)?prioHTML(r):""}${daysHTML(r)}${showStatus?`<span class="pill ${roleStatusClass(r)}">${esc(roleLabel(r))}</span>`:""}${n?`<span class="rcnt" title="Aktiva kandidater, avslutade räknas inte">${n} aktiva</span>`:""}${senastBadge(r.id)}</span>
       </button>`;
     }
   }
@@ -1364,6 +1365,13 @@ function wireStatistik(el){
   el.onclick=e=>{const b=e.target.closest("[data-statbiz]");if(b){statBiz=b.dataset.statbiz;statRole="";renderDetail();return;}const r=e.target.closest("[data-statrole]");if(r){statRole=r.dataset.statrole;renderDetail();}};
   const s=el.querySelector("#stat-role");if(s)s.onchange=()=>{statRole=s.value;renderDetail();};
 }
+
+// Senast agerat per uppdrag: B = bot, F = Filip, T = Tomas. Ansvar är skrotat, vi jobbar som team (Filip 11 dec 2026).
+let senastMap={};
+function senastBadge(id){const s=senastMap&&senastMap[id];if(!s||!s.vem)return "";const n={T:"Tomas",F:"Filip",B:"Boten"}[s.vem]||"";let d="";try{d=new Date(s.at).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});}catch{}
+  return '<span class="sa sa-'+s.vem+'" title="'+n+' agerade senast'+(d?", "+d:"")+'">'+s.vem+'</span>';}
+async function senastLas(){try{const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc)return;const r=await RT.rpc("uppdrag_senast",{});if(r&&!r.error&&r.data&&typeof r.data==="object"){senastMap=r.data;renderRoles();}}catch{}}
+setTimeout(senastLas,5000);setInterval(senastLas,300000);
 function renderDetail(){
   const detail=$("#detail");
   const prevMainScroll=detail.scrollTop;   // läses innan scrollytan nollställs

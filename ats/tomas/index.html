@@ -1,4 +1,5 @@
 <!doctype html><html lang="sv"><head><meta charset=utf8><meta name="robots" content="noindex,nofollow"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.shortlist{margin:16px 0;padding:16px;border:1px solid var(--line,#ddd);border-radius:12px}.shortlist h2,.process-heading{font-size:18px}.shortlist p{font-size:14px;margin:8px 0}.shortlist-rows{display:flex;flex-wrap:wrap;gap:8px}.shortlist-rows button{white-space:normal;text-align:left;max-width:100%}.process-heading{margin:16px 0 8px}
+.sa{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;line-height:1;margin-left:6px;vertical-align:middle;flex:none;border:1.5px solid currentColor}.sa-T{color:#98e5c9}.sa-F{color:#6ea8dc}.sa-B{color:#9aa7b2}
 </style><style>
 .agd{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(13rem,1fr);gap:clamp(1rem,3vw,2.5rem);margin-bottom:1.5rem}
 .agd>*,.agd-entry>*{min-width:0}
@@ -1070,6 +1071,13 @@ function prevHTML(m){
   const tip=rows.map(o=>`${o.r.title||"Uppdrag utan titel"}: ${o.s}`).join("\n");
   return`<details class="fprev" title="${esc(tip)}"><summary>${esc(sum)}</summary><ul>${rows.map(o=>`<li><a href="#" data-openm="${esc(o.x.id)}">${t(o.r.title||"Uppdrag utan titel")}</a> · ${esc(o.s)}${o.x.stageAt?` · ${esc(fmtDay(o.x.stageAt))}`:""}</li>`).join("")}</ul></details>`;
 }
+
+// Senast agerat per uppdrag: B = bot, F = Filip, T = Tomas. Ansvar är skrotat, vi jobbar som team (Filip 11 dec 2026).
+let senastMap={};
+function senastBadge(id){const s=senastMap&&senastMap[id];if(!s||!s.vem)return "";const n={T:"Tomas",F:"Filip",B:"Boten"}[s.vem]||"";let d="";try{d=new Date(s.at).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});}catch{}
+  return '<span class="sa sa-'+s.vem+'" title="'+n+' agerade senast'+(d?", "+d:"")+'">'+s.vem+'</span>';}
+async function senastLas(){try{const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc)return;const r=await RT.rpc("uppdrag_senast",{});if(r&&!r.error&&r.data&&typeof r.data==="object"){senastMap=r.data;render();}}catch{}}
+setTimeout(senastLas,5000);setInterval(senastLas,300000);
 function cvHTML(c){
   const up=cvs.get(c.id);
   const links=[c.cv&&/^https?:\/\//i.test(c.cv)?`<a href="${esc(c.cv)}" target="_blank" rel="noopener">CV ↗</a>`:"",c.cvOriginalId?`<a href="/_blob/${esc(c.cvOriginalId)}" target="_blank" rel="noopener">${esc(c.cvOriginalName||"CV i original")} ↗</a>`:"",up&&up.url?`<a href="${esc(up.url)}" target="_blank" rel="noopener">${esc(up.filnamn||"Uppladdat CV")} ↗</a><span class="cnote">uppladdat ${fmt(up.at)}${up.avNamn?" av "+esc(up.avNamn):""}${up.synkad===false?", synkas till huvudregistret":""}</span>`:""].filter(Boolean).join(" ");
@@ -1690,6 +1698,7 @@ function pxRoleCountsText(counts){
   return counts.active===null?label+" · aktiva och kvar att bedöma är okända":label+" · "+counts.active+(counts.active===1?" aktiv":" aktiva")+" · "+counts.review+" att bedöma";
 }
 function pxRoleOwner(role){
+  return "";
   if(!pxJobVisible(role))return "";
   const row=pxTeamRow(role.id);
   if(row?.owner_name)return "På listan hos "+row.owner_name;
@@ -1713,7 +1722,7 @@ function pxRoleHero(r){
   const lead=brief.split(/^\s*(?:#{1,5}\s*)?\**(?:ska(?:ll)?[ -]?krav(?:en)?|obligatoriska (?:krav|kvalifikationer)|mandatory (?:requirements|skills)|must[ -]haves?|required qualifications)\b[^\n]*$/im)[0].trim();
   const intro=lead.split(/\n\s*\n/)[0]?.trim() || (typeof facts.Arbetsuppgifter==="string"?facts.Arbetsuppgifter.trim():""),limit=300;
   const summary=intro.length>limit?intro.slice(0,limit).replace(/\s+\S*$/,"")+"…":intro;
-  const meta=[r.location||facts.Ort,r.category,pxRoleOwner(r)].filter(Boolean).map(v=>'<span>'+t(v)+'</span>').join("");
+  const meta=[r.location||facts.Ort,r.category,pxRoleOwner(r)].filter(Boolean).map(v=>'<span>'+t(v)+'</span>').join("")+senastBadge(r.id);
   const requirements=pxListedRequirements(brief);
   const requirementBlock=requirements.length?'<details class="px-role-req"><summary>Visa uppdragets '+requirements.length+' skallkrav</summary><ul>'+requirements.map(x=>'<li>'+t(x)+'</li>').join("")+'</ul></details>':
     '<p data-krav-state="'+pxKravUnderlag(brief).status+'">'+pxEmptyRequirementText(brief)+'</p>';
@@ -1924,7 +1933,7 @@ function renderSok(d){
   const pairsFound=[...matches.values()].filter(m=>pairOK(m) && !foundIds.has(m.candId) &&
     fields([...(Array.isArray(m.belagt)?m.belagt:[]),...(Array.isArray(m.verifiera)?m.verifiera:[]) ]));
   const section=(label,items,make)=>'<section><h2>'+label+' · '+items.length+'</h2>'+(items.length?'<div class="px-search-results">'+items.map(make).join('')+'</div>':'<p class="cnote">Inga träffar.</p>')+'</section>';
-  const job=r=>'<article><button class="tbtn" type="button" data-openr="'+esc(r.id)+'">'+t(pxRoleName(r))+'</button><span>'+t([r.location,pxRoleOwner(r)].filter(Boolean).join(" · "))+'</span>'+pxRoleDaysHTML(r)+'<small>'+esc(pxRoleCountsText(pxRoleCounts(r,jobCounts.get(r.id)?.pairs||[])))+'</small></article>';
+  const job=r=>'<article><button class="tbtn" type="button" data-openr="'+esc(r.id)+'">'+t(pxRoleName(r))+'</button>'+senastBadge(r.id)+'<span>'+t([r.location,pxRoleOwner(r)].filter(Boolean).join(" · "))+'</span>'+pxRoleDaysHTML(r)+'<small>'+esc(pxRoleCountsText(pxRoleCounts(r,jobCounts.get(r.id)?.pairs||[])))+'</small></article>';
   const person=c=>'<article><strong>'+partnerPublicName(c)+'</strong><button class="tbtn" type="button" data-opencand="'+esc(c.id)+'">Öppna konsultkort</button></article>';
   const pair=m=>'<article><strong>'+partnerPublicName(cands.get(m.candId))+'</strong><span>'+t(pxRoleName(roles.get(m.roleId)))+'</span><button class="tbtn" type="button" data-openm="'+esc(m.id)+'">Öppna matchningen</button></article>';
   d.innerHTML=head+input+'<div class="hits">'+section('Uppdrag',rolesFound,job)+section('Konsulter',peopleFound,person)+section('Underlag för matchningar',pairsFound,pair)+'</div></div>';
@@ -2511,7 +2520,7 @@ function recentHTML(){
   const {known,unknown}=SenastInkomna.entries(roles,Date.now(),r=>recentOpenRole(r,rejected));
   function page(rows,kind){
     const end=Math.max(0,Math.ceil(rows.length/5)-1),index=recentPages[kind]=Math.min(end,Math.max(0,recentPages[kind]));
-    const list=rows.slice(index*5,index*5+5).map(r=>`<li><button type="button" class="agd-recent-role" data-agd-recent-role="${esc(r.id)}"><strong>${t(pxRoleName(roles.get(r.id)))}</strong><span>${pxRoleDaysHTML(roles.get(r.id))} · ${esc(pxRoleCountsText(pxRoleCounts(roles.get(r.id))))}</span><span>${t(pxRoleOwner(roles.get(r.id)))}</span>${r.stamp===null?"":`<span>Tillagt ${esc(SenastInkomna.format(r.stamp))}</span>`}</button></li>`).join("");
+    const list=rows.slice(index*5,index*5+5).map(r=>`<li><button type="button" class="agd-recent-role" data-agd-recent-role="${esc(r.id)}"><strong>${t(pxRoleName(roles.get(r.id)))}${senastBadge(r.id)}</strong><span>${pxRoleDaysHTML(roles.get(r.id))} · ${esc(pxRoleCountsText(pxRoleCounts(roles.get(r.id))))}</span><span>${t(pxRoleOwner(roles.get(r.id)))}</span>${r.stamp===null?"":`<span>Tillagt ${esc(SenastInkomna.format(r.stamp))}</span>`}</button></li>`).join("");
     const controls=end?`<div class="agd-pages"><button type="button" class="btn light small" data-agd-recent-page="${kind}" data-offset="-1" ${index===0?"disabled":""}>Föregående fem</button> <span>${index+1} av ${end+1}</span> <button type="button" class="btn light small" data-agd-recent-page="${kind}" data-offset="1" ${index===end?"disabled":""}>Nästa fem</button></div>`:"";
     return `<ul>${list}</ul>${controls}`;
   }
