@@ -409,6 +409,15 @@
     location.replace(location.origin + location.pathname);
   }
 
+  // Ägaren stannar i partnervyn efter ?vy=partner, också efter inloggningslänk utan parameter. ?vy=agare släpper (Filip 11 dec 2026).
+  function stannaPartner() {
+    try {
+      if (/[?&]vy=agare(&|$)/.test(location.search)) { localStorage.removeItem("ats.stannaPartner"); return false; }
+      if (/[?&]vy=partner(&|$)/.test(location.search)) { localStorage.setItem("ats.stannaPartner", "1"); return true; }
+      return localStorage.getItem("ats.stannaPartner") === "1";
+    } catch (e) { return /[?&]vy=partner(&|$)/.test(location.search); }
+  }
+
   async function boot() {
     if (!SUPABASE_URL || !SUPABASE_KEY || !VY) { showLogin("Konfigurationen saknas eller är ofullständig (config.js).", { hideForm: true }); return; }
     if (!window.supabase || typeof window.supabase.createClient !== "function") { showLogin("Supabase-biblioteket kunde inte laddas. Kontrollera nätet och ladda om sidan.", { hideForm: true }); return; }
@@ -441,7 +450,7 @@
     if (!anv || anv.aktiv === false) { showLogin("Inloggad som " + email + ", men kontot har ingen behörighet i ATS:et.", { hideForm: true, showLogout: true }); return; }
     var till = tillHamta() || tillFranAdress();
     if (VY === "agare" && anv && anv.aktiv !== false && anv.roll === "partner") { var tp = tillOversatt(till, "partner"); location.replace(location.origin + (CFG.PARTNER_SIDA || "/ats/tomas/") + (tp ? "#" + tp : "")); return; }
-    if (VY === "partner" && !CFG.BARA_VISA_SOM && !/[?&]vy=partner(&|$)/.test(location.search) && anv && anv.aktiv !== false && anv.roll === "agare") { var ta = tillOversatt(till, "agare"); location.replace(location.origin + (CFG.AGARE_SIDA || "/ats/") + (ta ? "#" + ta : "")); return; }
+    if (VY === "partner" && !CFG.BARA_VISA_SOM && !stannaPartner() && anv && anv.aktiv !== false && anv.roll === "agare") { var ta = tillOversatt(till, "agare"); location.replace(location.origin + (CFG.AGARE_SIDA || "/ats/") + (ta ? "#" + ta : "")); return; }
     if (till && !tillFranAdress()) { var tv = tillOversatt(till, VY); if (tv) history.replaceState(history.state, "", location.pathname + location.search + "#" + tv); }
     if (VY === "agare" && anv.roll !== "agare") { showLogin("Den här vyn är bara för ägaren. Partnervyn finns under /ats/tomas/.", { hideForm: true, showLogout: true }); return; }
     if (VY === "partner" && anv.roll !== "partner") { showLogin("Partnervyn visar bara data för partnerkonton. Ägaren använder /ats/.", { hideForm: true, showLogout: true }); return; }
