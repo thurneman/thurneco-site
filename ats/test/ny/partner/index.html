@@ -1692,8 +1692,8 @@ function pxRoleCountsText(counts){
 function pxRoleOwner(role){
   if(!pxJobVisible(role))return "";
   const row=pxTeamRow(role.id);
-  if(row?.owner_name)return "Ansvarig: "+row.owner_name;
-  return row?"Ingen har tagit uppdraget":"Ansvar ej bekräftat";
+  if(row?.owner_name)return "På listan hos "+row.owner_name;
+  return row?"Inte på någons lista":"";
 }
 function pxRoleAd(role){
   if(!pxJobVisible(role))return "";
@@ -2625,12 +2625,12 @@ function pxTeamRow(id) {
 function pxTeamControls(id, inJobs=false) {
   const row = pxTeamRow(id);
   if (!row) return "";
-  const status = row.owned_by_me ? "Du ansvarar" : row.owner_name ? "Ansvarig: "+row.owner_name : "";
+  const status = row.owned_by_me ? "På din lista" : row.owner_name ? "På listan hos "+row.owner_name : "";
   const mayTake = !row.owner_name && pxRoleWritable(id) && pxRoleChoice(id) !== "nej" &&
     (!inJobs || pxListChoice(roles.get(id)).value !== "nej");
   const button = row.owned_by_me || mayTake
     ? '<button type="button" class="px-j-button" data-team-action="'+(row.owned_by_me?"release":"take")+
-      '" data-team-role="'+esc(id)+'"'+(pxTeamWrite?' disabled':'')+'>'+(row.owned_by_me?"Släpp ansvar":inJobs?"Välj uppdrag":"Ta uppdraget")+'</button>' : "";
+      '" data-team-role="'+esc(id)+'"'+(pxTeamWrite?' disabled':'')+'>'+(row.owned_by_me?"Ta bort från min lista":inJobs?"Välj uppdrag":"Lägg på min lista")+'</button>' : "";
   return '<div class="px-j-choices">'+(status?'<strong>'+esc(status)+'</strong>':"")+button+'</div>';
 }
 function pxTeamOngoing() {
@@ -2680,7 +2680,7 @@ async function pxTeamChange(id, action) {
     const receipt = reply?.data;
     if (actual && !reply?.error && receipt?.role_id === id && receipt.owned_by_me === take &&
         actual.owned_by_me === take && (take || receipt.owner_name === null)) {
-      toast(take ? "Du ansvarar nu för uppdraget." : "Du har släppt ansvaret för uppdraget.");
+      toast(take ? "Uppdraget ligger på din lista." : "Uppdraget är borta från din lista.");
     } else if (actual && actual.owner_name && !actual.owned_by_me) {
       toast("Uppdraget har tagits av en kollega. Ansvarig visas på uppdraget.");
     } else {
