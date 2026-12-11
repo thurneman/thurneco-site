@@ -1669,7 +1669,7 @@ function pxRoleDaysHTML(role){
   if(pxJobVisible(role)&&String(role.lopande)==="true")return '<span class="px-role-time px-dl-skriven" title="Inget slutdatum från kunden."><i class="px-role-clock" aria-hidden="true"></i>Löpande, tills tillsatt</span>';
   const value=pxRoleDays(role);
   const harDag=!!value&&value!=="Svarsdag saknas",regel=harDag&&!effDeadline(role).ymd,skriven=harDag&&!regel; // bara färgen visar var datumet kommer ifrån: grönt står i uppdraget, gult är satt efter regel (Filip 10 dec 2026)
-  return value?'<span class="px-role-time'+(regel?" px-dl-regel":skriven?" px-dl-skriven":"")+'" title="'+(regel?"Datumet står inte i uppdraget. Det är satt efter regel: publicering plus sju dagar.":skriven?"Datumet står i uppdraget.":"")+'"><i class="px-role-clock" aria-hidden="true"></i>'+t(value)+'</span>':"";
+  return value?'<span class="px-role-time'+(regel?" px-dl-regel":skriven?" px-dl-skriven":"")+'" title="'+(regel?"Datumet står inte i uppdraget. Det är satt efter regel: publicering plus sju dagar.":skriven?"Datumet står i uppdraget.":"")+'"><i class="px-role-clock" aria-hidden="true"></i>'+t(value)+(regel?" (antaget)":"")+'</span>':""; // antaget datum skrivs ut i klartext (Filip 11 dec 2026)
 }
 function pxRoleCandidates(role){
   if(!pxJobVisible(role))return [];
