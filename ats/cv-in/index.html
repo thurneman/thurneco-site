@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>CV i original till ATS</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#111b21;color:#e6edf2;margin:0;padding:32px;max-width:640px}
+h1{font-size:22px;margin:0 0 8px}p{margin:0 0 14px;color:#b6c2cc}label{display:block;margin:14px 0 6px;font-weight:600}
+input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #33434f;background:#17232b;color:inherit;font:inherit}
+button{margin-top:18px;padding:12px 18px;border-radius:8px;border:0;background:#98e5c9;color:#0f2a22;font:inherit;font-weight:700;cursor:pointer}
+button[disabled]{opacity:.5;cursor:default}#utfall{margin-top:18px;padding:12px;border-radius:8px;border:1px solid #33434f;white-space:pre-wrap;min-height:24px}</style></head>
+<body>
+<h1>CV i original till ATS</h1>
+<p>Sidan används av körningarna. Biljetten gäller en fil, en gång, i 15 minuter. Bara pdf, docx eller doc.</p>
+<form id="f">
+<label for="biljett">Biljett</label><input type="text" id="biljett" name="biljett" autocomplete="off" required>
+<label for="filnamn">Filnamn att spara som (valfritt)</label><input type="text" id="filnamn" name="filnamn" autocomplete="off">
+<label for="fil">Fil</label><input type="file" id="fil" name="fil" accept=".pdf,.doc,.docx,.crdownload,application/pdf" required>
+<div><button type="submit" id="skicka">Skicka filen</button></div>
+</form>
+<div id="utfall" role="status" aria-live="polite">Väntar på fil.</div>
+<script>
+const $=id=>document.getElementById(id);
+const h=new URLSearchParams(location.hash.slice(1));
+if(h.get("biljett"))$("biljett").value=h.get("biljett");
+if(h.get("filnamn"))$("filnamn").value=h.get("filnamn");
+try{history.replaceState(null,"",location.pathname);}catch{}
+$("f").addEventListener("submit",async e=>{
+  e.preventDefault();const f=$("fil").files[0];if(!f){$("utfall").textContent="FEL: ingen fil vald.";return;}
+  $("skicka").disabled=true;$("utfall").textContent="Skickar ...";
+  const fd=new FormData();fd.append("biljett",$("biljett").value.trim());if($("filnamn").value.trim())fd.append("filnamn",$("filnamn").value.trim());fd.append("fil",f,f.name);
+  try{const r=await fetch("https://evdnpnjqfftfanjcatyw.supabase.co/functions/v1/cv-original",{method:"POST",body:fd});
+    const d=await r.json().catch(()=>({}));
+    $("utfall").textContent=r.ok&&d.utfall!=="fel"?"KLART: "+(d.utfall||"inlast")+", "+(d.filnamn||"")+", "+(d.storlek||0)+" byte, kandidat "+(d.candId||""):"FEL: "+(d.skal||("svar "+r.status));
+  }catch(err){$("utfall").textContent="FEL: nätverket svarade inte.";}
+  $("skicka").disabled=false;
+});
+</script></body></html>
