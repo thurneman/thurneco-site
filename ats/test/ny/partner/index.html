@@ -1084,8 +1084,10 @@ function cvHTML(c){
   const btn=assets&&canWrite?`<label class="btn light small"><input type="file" accept=".pdf,.doc,.docx,application/pdf" data-cv="${esc(c.id)}">${up||c.cv?"Byt CV":"Ladda upp CV"}</label>`:(canWrite?`<span class="cnote">CV-uppladdning är inte tillgänglig i den här inloggningen.</span>`:"");
   // CV inläst som text (schemaläggaren, Filip): visas utfällbart, det finns ingen fil att öppna (Filip 11 dec 2026).
   const txt=[...cvs.values()].filter(x=>x&&(x.candId||x.id)===c.id&&typeof x.text==="string"&&x.text.trim()).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0];
+  const filer=[...cvs.values()].filter(x=>x&&(x.candId||x.id)===c.id&&typeof (x.fil||x.assetId)==="string"&&(x.fil||x.assetId)&&!x.url).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||""))).slice(0,3);
+  const filHTML=filer.map(x=>`<a href="/_blob/${esc(x.fil||x.assetId)}" target="_blank" rel="noopener">${esc(x.filnamn||"CV i original")} ↗</a><span class="cnote">original, inläst ${fmt(x.at)}</span>`).join(" ");
   const txtHTML=txt?`<details class="cvtext" style="flex-basis:100%"><summary style="cursor:pointer;font-weight:600">Visa CV-text${txt.at?" (inläst "+fmt(txt.at)+")":""}</summary><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0;max-height:60vh;overflow:auto">${esc(txt.text)}</pre><p style="margin:8px 0 0"><a class="btn light small" download="${esc("CV "+(c.name||"kandidat")+".txt")}" href="data:text/plain;charset=utf-8,%EF%BB%BF${encodeURIComponent(txt.text)}">Ladda ner CV-texten</a></p></details>`:"";
-  return`<div class="cvbox"><span class="fl">CV</span>${links||(txt?"":`<span class="cnote">${typeof c.cv==="string"&&c.cv.trim()?t(c.cv):"CV-status är okänd."}</span>`)}${btn}${txtHTML}</div>`;
+  return`<div class="cvbox"><span class="fl">CV</span>${filHTML}${links||(txt||filHTML?"":`<span class="cnote">${typeof c.cv==="string"&&c.cv.trim()?t(c.cv):"CV-status är okänd."}</span>`)}${btn}${txtHTML}</div>`;
 }
 function egenCardHTML(m,idx,n){
   const e=m.egen;const r=roles.get(m.roleId)||{};
