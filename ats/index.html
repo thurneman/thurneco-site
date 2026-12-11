@@ -329,6 +329,28 @@ html.nofa .ilink .ifb{display:inline-flex}
   .search input{width:120px}
 }
 
+/* Statistik (Filip 11 dec 2026) */
+.stat-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stat-top h2{margin:0 12px 0 0;font-size:18px}
+.stat-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat-kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.stat-kpi b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat-kpi span{font-size:12px;color:var(--muted)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.stat-box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
+.stat-box h3{margin:0 0 10px;font-size:14px}
+.stat-bar{display:grid;grid-template-columns:150px 1fr 54px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.stat-bar i{display:block;height:14px;border-radius:3px;background:#2f6f8f;min-width:2px}
+.stat-bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.stat-donut{width:120px;height:120px;border-radius:50%;flex:none;position:relative}
+.stat-donut::after{content:"";position:absolute;inset:26px;border-radius:50%;background:var(--surface)}
+.stat-leg{font-size:13px;display:grid;gap:4px}
+.stat-leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+.stat-note{font-size:12px;color:var(--muted);margin:8px 0 0}
+.stat-wk{display:flex;gap:6px;align-items:flex-end;height:110px}
+.stat-wk div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;font-size:11px;color:var(--muted);height:100%}
+.stat-wk i{display:block;width:70%;background:#2f6f8f;border-radius:3px 3px 0 0;min-height:1px}
+.stat-wk i.sv{background:#3a9a6b}
 /* Huvudnavigering: Översikt, Uppdrag, Kandidater */
 .nav{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px}
 .nav button{border:0;background:none;padding:6px 14px;border-radius:4px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer}
@@ -601,7 +623,7 @@ body{font-size:15px}
 <div class="app">
   <header class="topbar">
     <div class="brand" title="Huvudregistret, bara Filip. Partnervyn heter ATS Tomas.">ATS Filip <small id="counts" hidden>laddar …</small></div>
-    <span id="nr-saldo" class="nr-saldo" style="font-size:12px;color:var(--muted,#666);margin-right:.6rem" hidden></span><nav class="nav" id="view-toggle" aria-label="Huvudvyer"><button type="button" data-v="oversikt" aria-pressed="false">Översikt</button><button type="button" data-v="pipeline" aria-pressed="true">Uppdrag</button><button type="button" data-v="kandidater" aria-pressed="false">Kandidater</button><button type="button" data-v="ko" aria-pressed="false">Kö <span id="ko-count"></span></button></nav>
+    <span id="nr-saldo" class="nr-saldo" style="font-size:12px;color:var(--muted,#666);margin-right:.6rem" hidden></span><nav class="nav" id="view-toggle" aria-label="Huvudvyer"><button type="button" data-v="oversikt" aria-pressed="false">Översikt</button><button type="button" data-v="pipeline" aria-pressed="true">Uppdrag</button><button type="button" data-v="kandidater" aria-pressed="false">Kandidater</button><button type="button" data-v="ko" aria-pressed="false">Kö <span id="ko-count"></span></button><button type="button" data-v="statistik" aria-pressed="false" title="Skickade, svar, CV och inskickade per affär och uppdrag">Statistik</button></nav>
     <div class="bizseg" id="bizseg" role="group" aria-label="Affär"><button type="button" data-biz="recruitment">Rekrytering</button><button type="button" data-biz="consulting">Konsult</button><button type="button" data-biz="all">Alla affärer</button></div>
     <div class="spacer"></div>
     <button class="tbtn" type="button" id="btn-roles-toggle" aria-pressed="true" title="Visa eller dölj uppdragslistan">☰ Lista</button>
@@ -1278,12 +1300,77 @@ async function hsListaOppna(){const RT=window.ATS_RUNTIME;let ov=document.getEle
 function hsListaRakna(ov){const n=ov.querySelectorAll("[data-hsl-id]").length,g=ov.querySelectorAll("[data-hsl-kryss]:checked").length,el=ov.querySelector("[data-hsl-rakna]");if(el)el.textContent=(n-g)+" öppna av "+n;}
 document.addEventListener("click",e=>{if(e.target.closest("#hs-lista-knapp"))hsListaOppna();});
 new MutationObserver(()=>document.querySelectorAll(".hemsida-box:not([data-fylld])").forEach(b=>{b.dataset.fylld="1";hemsidaFyll(b);})).observe(document.documentElement,{childList:true,subtree:true});
+// Statistik (Filip 11 dec 2026): skickade, svar, CV och inskickade, räknat ur det som står i ATS:et.
+let statBiz="consulting",statRole="";
+function statData(){
+  const rs=[...roles.values()].filter(r=>statBiz==="all"||r.type===statBiz).filter(r=>!statRole||r.id===statRole);
+  const rid=new Set(rs.map(r=>r.id));const now=Date.now(),D=864e5;
+  const sent=new Map();   // roleId__candId -> första utskick
+  for(const c of cands.values())for(const k of (c.kontakter||[])){
+    if(!k||k.kanal!=="inmail"||(k.riktning&&k.riktning!=="ut")||!rid.has(k.roleId))continue;
+    if(/^(Svar|Filip svarade)/.test(k.text||""))continue;
+    const key=k.roleId+"__"+c.id,t=Date.parse(k.at);if(!isFinite(t))continue;
+    if(!sent.has(key)||t<sent.get(key).t)sent.set(key,{t,roleId:k.roleId,candId:c.id});}
+  const ms=[...matches.values()].filter(m=>rid.has(m.roleId));
+  const svar=ms.filter(m=>m.svar&&m.svar.at);
+  const tolk={positiv:0,fraga:0,timing:0,negativ:0,annat:0};
+  for(const m of svar){const t=m.svar.tolkning;tolk[t in tolk?t:"annat"]++;}
+  const st=m=>stageOf(m);
+  const pres=ms.filter(m=>["presenterad","intervju","erbjudande"].includes(st(m))||(st(m)==="avslutad"&&/tillsatt|anställd|placerad/i.test(m.result||"")));
+  const cvSet=new Set(ms.filter(m=>sent.has(m.roleId+"__"+m.candId)||["ansokt","intresserad","presenterad","intervju","erbjudande"].includes(st(m))).map(m=>m.candId).filter(id=>{const c=cands.get(id);return c&&candHasCv(c);}));
+  const open=rs.filter(r=>ACTIVE.has(r.status||"ny"));
+  const weeks=[];for(let w=5;w>=0;w--){const a=now-(w+1)*7*D,b=now-w*7*D;weeks.push({lab:w===0?"nu":"-"+w+" v",s:[...sent.values()].filter(x=>x.t>=a&&x.t<b).length,v:svar.filter(m=>{const t=Date.parse(m.svar.at);return t>=a&&t<b;}).length});}
+  const per=new Map();
+  const get=id=>{if(!per.has(id))per.set(id,{id,s:0,v:0,p:0,cv:0,pr:0});return per.get(id);};
+  for(const x of sent.values())get(x.roleId).s++;
+  for(const m of svar){const o=get(m.roleId);o.v++;if(["positiv","fraga"].includes(m.svar.tolkning))o.p++;}
+  for(const m of pres)get(m.roleId).pr++;
+  for(const m of ms){const c=cands.get(m.candId);if(c&&candHasCv(c)&&(sent.has(m.roleId+"__"+m.candId)||st(m)!=="matchad"))get(m.roleId).cv++;}
+  const omr=new Map();
+  for(const r of open){const k=r.omrade||(r.hemsida&&r.hemsida.omrade)||(r.extra&&r.extra.omrade)||"Område ej satt";const o=omr.get(k)||{k,n:0,s:0,v:0};o.n++;const q=per.get(r.id);if(q){o.s+=q.s;o.v+=q.v;}omr.set(k,o);}
+  const s7=[...sent.values()].filter(x=>now-x.t<7*D).length;
+  const d0=new Date();d0.setHours(0,0,0,0);
+  const sI=[...sent.values()].filter(x=>x.t>=d0.getTime()).length;
+  return{rs,open,sent,svar,tolk,pres,cv:cvSet.size,weeks,per,omr,s7,sI};
+}
+function statistikHTML(){
+  const d=statData(),n=d.sent.size,v=d.svar.length,pos=d.tolk.positiv+d.tolk.fraga;
+  const pct=(a,b)=>b?Math.round(a/b*100)+" %":"saknas";
+  const kpi=(val,lab,sub)=>`<div class="stat-kpi"><b>${esc(String(val))}</b><span>${esc(lab)}${sub?`<br>${esc(sub)}`:""}</span></div>`;
+  const bar=(lab,val,max,extra)=>`<div class="stat-bar"><span>${esc(lab)}</span><span><i style="width:${max?Math.max(1,Math.round(val/max*100)):0}%"></i></span><em>${esc(String(val))}${extra?` <small style="color:var(--muted)">${esc(extra)}</small>`:""}</em></div>`;
+  const T=[["positiv","Intresserad","#3a9a6b"],["fraga","Har en fråga","#2f6f8f"],["timing","Fel tidpunkt","#c9a23a"],["negativ","Tackade nej","#b5564e"],["annat","Övrigt","#8b95a1"]];
+  let acc=0;const seg=T.map(([k,,c])=>{const a=acc;acc+=v?d.tolk[k]/v*100:0;return `${c} ${a}% ${acc}%`;}).join(",");
+  const wmax=Math.max(1,...d.weeks.map(w=>Math.max(w.s,w.v)));
+  const rows=[...d.per.values()].filter(o=>o.s||o.v||o.pr).sort((a,b)=>b.s-a.s).slice(0,25);
+  const perWeek=d.weeks.slice(-4).reduce((a,w)=>a+w.s,0)/4;
+  const rateV=n?v/n:0,rateP=v?pos/v:0,rateI=pos?d.pres.length/pos:0;
+  const prog=perWeek*rateV*rateP*rateI;
+  const opts=[...roles.values()].filter(r=>(statBiz==="all"||r.type===statBiz)&&(d.per.has(r.id)||r.id===statRole)).sort((a,b)=>String(a.ref||"").localeCompare(String(b.ref||""),"sv"));
+  const allOpts=statRole&&!opts.some(r=>r.id===statRole)&&roles.get(statRole)?[roles.get(statRole),...opts]:opts;
+  return `<div class="ov"><div class="stat-top"><h2>Statistik</h2>
+    ${[["consulting","Konsult"],["recruitment","Rekrytering"],["all","Alla affärer"]].map(([k,l])=>`<button type="button" class="chip" data-statbiz="${k}" aria-pressed="${statBiz===k}">${l}</button>`).join("")}
+    <select id="stat-role" aria-label="Uppdrag" style="max-width:340px"><option value="">Alla uppdrag</option>${allOpts.map(r=>`<option value="${esc(r.id)}" ${r.id===statRole?"selected":""}>${esc([r.ref,r.title].filter(Boolean).join(" "))}</option>`).join("")}</select></div>
+    <div class="stat-kpis">${kpi(n,"InMail skickade",`${d.s7} senaste sju dagarna, ${d.sI} i dag`)}${kpi(v,"Svar",`Svarsfrekvens ${pct(v,n)}`)}${kpi(pos,"Intresserade eller fråga",`${pct(pos,v)} av svaren`)}${kpi(d.cv,"Med CV i ATS:et","Kontaktade eller längre fram")}${kpi(d.pres.length,"Inskickade till kund","Presenterad eller längre")}${kpi(d.open.length,"Öppna uppdrag",statRole?"Valt uppdrag":"")}</div>
+    <div class="stat-grid">
+      <div class="stat-box"><h3>Tratten</h3>${bar("Skickade",n,n)}${bar("Svar",v,n,pct(v,n))}${bar("Intresserade, fråga",pos,n,pct(pos,n))}${bar("Med CV",d.cv,n)}${bar("Inskickade",d.pres.length,n,pct(d.pres.length,n))}</div>
+      <div class="stat-box"><h3>Svaren</h3><div style="display:flex;gap:16px;align-items:center"><div class="stat-donut" style="background:${v?`conic-gradient(${seg})`:"var(--line)"}"></div><div class="stat-leg">${T.map(([k,l,c])=>`<span style="--c:${c}">${l}: ${d.tolk[k]}</span>`).join("")}</div></div></div>
+      <div class="stat-box"><h3>Per vecka, sex veckor</h3><div class="stat-wk">${d.weeks.map(w=>`<div><span>${w.s} / ${w.v}</span><span style="display:flex;gap:2px;align-items:flex-end;height:70px;width:100%;justify-content:center"><i style="height:${Math.round(w.s/wmax*100)}%"></i><i class="sv" style="height:${Math.round(w.v/wmax*100)}%"></i></span><span>${w.lab}</span></div>`).join("")}</div><p class="stat-note">Blått är skickade, grönt är svar.</p></div>
+      <div class="stat-box"><h3>Områden med öppna uppdrag</h3>${[...d.omr.values()].sort((a,b)=>b.n-a.n).map(o=>bar(o.k,o.n,Math.max(...[...d.omr.values()].map(x=>x.n)),`${o.s} skickade, ${o.v} svar`)).join("")||`<p class="stat-note">Inga öppna uppdrag i urvalet.</p>`}</div>
+      <div class="stat-box"><h3>Prognos</h3>${n>=20&&v>=5?`<p style="margin:0;font-size:14px">Med takten ${perWeek.toFixed(0)} InMail per vecka (snitt fyra veckor) ger historiken ungefär <b>${(perWeek*rateV).toFixed(1)}</b> svar, <b>${(perWeek*rateV*rateP).toFixed(1)}</b> intresserade och <b>${prog.toFixed(1)}</b> inskickade per vecka.</p><p class="stat-note">Räknat rakt på hittillsvarande utfall: svarsfrekvens ${pct(v,n)}, intresserade ${pct(pos,v)} av svaren, inskickade ${pct(d.pres.length,pos)} av de intresserade. En uppskattning, inget löfte.</p>`:`<p class="stat-note">För lite underlag för en prognos i det här urvalet. Det behövs minst 20 skickade och 5 svar.</p>`}</div>
+    </div>
+    <div class="stat-box"><h3>Per uppdrag</h3>${rows.length?`<table class="ovt"><thead><tr><th>Uppdrag</th><th>Skickade</th><th>Svar</th><th>Svarsfrekvens</th><th>Intresserade</th><th>Med CV</th><th>Inskickade</th></tr></thead><tbody>${rows.map(o=>{const r=roles.get(o.id);return `<tr><td><button type="button" class="wcand" data-statrole="${esc(o.id)}">${esc([r&&r.ref,r?r.title:o.id].filter(Boolean).join(" "))}</button></td><td>${o.s}</td><td>${o.v}</td><td>${pct(o.v,o.s)}</td><td>${o.p}</td><td>${o.cv}</td><td>${o.pr}</td></tr>`;}).join("")}</tbody></table>`:`<p class="stat-note">Inget skickat i urvalet än.</p>`}<p class="stat-note">Räknas ur kontakterna och matchningarna i ATS:et. InMail som skickats utanför ATS:et och inte registrerats syns inte här.</p></div></div>`;
+}
+function wireStatistik(el){
+  el.onclick=e=>{const b=e.target.closest("[data-statbiz]");if(b){statBiz=b.dataset.statbiz;statRole="";renderDetail();return;}const r=e.target.closest("[data-statrole]");if(r){statRole=r.dataset.statrole;renderDetail();}};
+  const s=el.querySelector("#stat-role");if(s)s.onchange=()=>{statRole=s.value;renderDetail();};
+}
 function renderDetail(){
   const detail=$("#detail");
   const prevMainScroll=detail.scrollTop;   // läses innan scrollytan nollställs
   detail.classList.remove("scrolly");
   detail.onclick=null;   // vyernas delegerade klick sätts nedan med onclick, aldrig med addEventListener på #detail
   if(view==="ko"){detail.innerHTML=koHTML();wireKo(detail);neutralizeText(detail);return;}
+  if(view==="statistik"){detail.innerHTML=statistikHTML();wireStatistik(detail);neutralizeText(detail);return;}
   if(view==="oversikt"){({}).disabled=true;detail.innerHTML=overviewHTML();
     detail.querySelector(".ov").addEventListener("click",e=>{const gk=e.target.closest("[data-gotoko]");if(gk){view="ko";syncView();render();try{localStorage.setItem("ats.view",view);}catch{}return;}const b=e.target.closest("[data-ov]");if(b){ovPick=b.dataset.ov;renderDetail();$("#ov-list")?.scrollIntoView({block:"start"});return;}const st=e.target.closest("[data-openstep]");if(st){procPick[st.dataset.openstep]="dialog";focusPick[st.dataset.openstep]=null;openRoleProcess(st.dataset.openstep);return;}const o=e.target.closest("[data-openm]");if(o)openMatchInProcess(o.dataset.openm);});return;}
   if(view==="matchning"){({}).disabled=true;detail.innerHTML=matchingHTML();wireMatching(detail);
@@ -2297,7 +2384,7 @@ $("#filters-active").addEventListener("click",e=>{const b=e.target.closest("[dat
 syncFilters();
 $("#search").addEventListener("input",e=>{query=e.target.value;renderRoles();if(view==="matchning")renderDetail();});
 $("#view-toggle").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;view=b.dataset.v;syncView();render();try{localStorage.setItem("ats.view",view);}catch{}});
-try{view=localStorage.getItem("ats.view")||"pipeline";if(!["oversikt","pipeline","matchning","kandidater","ko"].includes(view))view="pipeline";}catch{}
+try{view=localStorage.getItem("ats.view")||"pipeline";if(!["oversikt","pipeline","matchning","kandidater","ko","statistik"].includes(view))view="pipeline";}catch{}
 $("#bizseg").addEventListener("click",e=>{const b=e.target.closest("[data-biz]");if(!b||b.dataset.biz===biz)return;
   if(selected)bizSel[biz]=selected;
   biz=b.dataset.biz;filters.type=biz==="all"?"":biz;
