@@ -441,7 +441,7 @@
     if (!anv || anv.aktiv === false) { showLogin("Inloggad som " + email + ", men kontot har ingen behörighet i ATS:et.", { hideForm: true, showLogout: true }); return; }
     var till = tillHamta() || tillFranAdress();
     if (VY === "agare" && anv && anv.aktiv !== false && anv.roll === "partner") { var tp = tillOversatt(till, "partner"); location.replace(location.origin + (CFG.PARTNER_SIDA || "/ats/tomas/") + (tp ? "#" + tp : "")); return; }
-    if (VY === "partner" && !CFG.BARA_VISA_SOM && anv && anv.aktiv !== false && anv.roll === "agare") { var ta = tillOversatt(till, "agare"); location.replace(location.origin + (CFG.AGARE_SIDA || "/ats/") + (ta ? "#" + ta : "")); return; }
+    if (VY === "partner" && !CFG.BARA_VISA_SOM && !/[?&]vy=partner(&|$)/.test(location.search) && anv && anv.aktiv !== false && anv.roll === "agare") { var ta = tillOversatt(till, "agare"); location.replace(location.origin + (CFG.AGARE_SIDA || "/ats/") + (ta ? "#" + ta : "")); return; }
     if (till && !tillFranAdress()) { var tv = tillOversatt(till, VY); if (tv) history.replaceState(history.state, "", location.pathname + location.search + "#" + tv); }
     if (VY === "agare" && anv.roll !== "agare") { showLogin("Den här vyn är bara för ägaren. Partnervyn finns under /ats/tomas/.", { hideForm: true, showLogout: true }); return; }
     if (VY === "partner" && anv.roll !== "partner") { showLogin("Partnervyn visar bara data för partnerkonton. Ägaren använder /ats/.", { hideForm: true, showLogout: true }); return; }
