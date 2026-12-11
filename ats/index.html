@@ -1,4 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name="robots" content="noindex,nofollow"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.sa{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;line-height:1;margin-left:6px;vertical-align:middle;flex:none;border:1.5px solid currentColor}.sa-T{color:#98e5c9}.sa-F{color:#6ea8dc}.sa-B{color:#9aa7b2}
+.pass-puls{font-size:12px;color:var(--muted,#8a97a3);margin-right:.8rem;padding:3px 9px;border:1px solid var(--line,#33434f);border-radius:999px;white-space:nowrap}.pass-puls.larm{color:#ffb4a8;border-color:#e5533d;background:rgba(229,83,61,.14);font-weight:600}
 </style></head><body>
 <title>ATS Filip</title>
 <style>/* supabase: inloggning */ html:not(.ats-inne) body>*:not(#ats-login):not(script):not(style){visibility:hidden!important} .ats-login{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);color:var(--fg)} .ats-login[hidden]{display:none!important} .ats-login-kort{width:100%;max-width:400px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r);padding:24px;display:grid;gap:12px} .ats-login-kort h1{font-size:18px;margin:0;font-weight:600} .ats-login-kort p{margin:0;color:var(--muted);font-size:14px;line-height:1.45} .ats-login-kort input{box-sizing:border-box;width:100%;background:var(--surface-2,var(--surface));color:var(--fg);border:1px solid var(--line-strong);border-radius:var(--r);padding:10px 12px;font:inherit} .ats-login-kort form{display:grid;gap:10px} .ats-login-kort .btn{justify-content:center} .ats-logout{font-size:12px;color:var(--muted);text-decoration:underline;white-space:nowrap;align-self:center} .ats-logout:hover{color:var(--fg)}</style> <!-- supabase -->
@@ -624,7 +625,7 @@ body{font-size:15px}
 <div class="app">
   <header class="topbar">
     <div class="brand" title="Huvudregistret, bara Filip. Partnervyn heter ATS Tomas.">ATS Filip <small id="counts" hidden>laddar …</small></div>
-    <span id="nr-saldo" class="nr-saldo" style="font-size:12px;color:var(--muted,#666);margin-right:.6rem" hidden></span><nav class="nav" id="view-toggle" aria-label="Huvudvyer"><button type="button" data-v="oversikt" aria-pressed="false">Översikt</button><button type="button" data-v="pipeline" aria-pressed="true">Uppdrag</button><button type="button" data-v="kandidater" aria-pressed="false">Kandidater</button><button type="button" data-v="ko" aria-pressed="false">Kö <span id="ko-count"></span></button><button type="button" data-v="statistik" aria-pressed="false" title="Skickade, svar, CV och inskickade per affär och uppdrag">Statistik</button></nav>
+    <span id="pass-puls" class="pass-puls" hidden></span><span id="nr-saldo" class="nr-saldo" style="font-size:12px;color:var(--muted,#666);margin-right:.6rem" hidden></span><nav class="nav" id="view-toggle" aria-label="Huvudvyer"><button type="button" data-v="oversikt" aria-pressed="false">Översikt</button><button type="button" data-v="pipeline" aria-pressed="true">Uppdrag</button><button type="button" data-v="kandidater" aria-pressed="false">Kandidater</button><button type="button" data-v="ko" aria-pressed="false">Kö <span id="ko-count"></span></button><button type="button" data-v="statistik" aria-pressed="false" title="Skickade, svar, CV och inskickade per affär och uppdrag">Statistik</button></nav>
     <div class="bizseg" id="bizseg" role="group" aria-label="Affär"><button type="button" data-biz="recruitment">Rekrytering</button><button type="button" data-biz="consulting">Konsult</button><button type="button" data-biz="all">Alla affärer</button></div>
     <div class="spacer"></div>
     <button class="tbtn" type="button" id="btn-roles-toggle" aria-pressed="true" title="Visa eller dölj uppdragslistan">☰ Lista</button>
@@ -1372,6 +1373,19 @@ function senastBadge(id){const s=senastMap&&senastMap[id];if(!s||!s.vem)return "
   return '<span class="sa sa-'+s.vem+'" title="'+n+' agerade senast'+(d?", "+d:"")+'">'+s.vem+'</span>';}
 async function senastLas(){try{const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc)return;const r=await RT.rpc("uppdrag_senast",{});if(r&&!r.error&&r.data&&typeof r.data==="object"){senastMap=r.data;renderRoles();}}catch{}}
 setTimeout(senastLas,5000);setInterval(senastLas,300000);
+
+// Larmrad: när passdatorn senast körde. Röd vid tystnad över 75 minuter under arbetstid, vid paus eller utloggat Recruiter (Filip 11 dec 2026).
+async function passPulsLas(){const el=document.getElementById("pass-puls"),RT=window.ATS_RUNTIME;if(!el||!RT||!RT.rpc)return;
+  try{const r=await RT.rpc("pass_puls",{});const d=r&&r.data;if(r.error||!d||!d.senast){el.hidden=true;return;}
+    const t0=new Date(d.senast),min=Math.round((Date.now()-t0.getTime())/60000),nu=new Date(),h=nu.getHours();
+    const kl=t0.toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"}),idag=t0.toDateString()===nu.toDateString();
+    const arbetstid=h>=7&&h<21,tyst=arbetstid&&min>75;
+    let text="Passdatorn körde "+(idag?"":t0.toLocaleDateString("sv-SE",{day:"numeric",month:"short"})+" ")+kl,fel="";
+    if(d.paus)fel="LinkedIn-paus";else if(d.inloggning)fel="Recruiter utloggat";else if(d.lyckad===false)fel="inkorgskontrollen misslyckades";else if(tyst)fel="tyst i "+(min>=120?Math.round(min/60)+" timmar":min+" minuter");
+    el.hidden=false;el.className="pass-puls"+(fel?" larm":"");el.textContent=fel?text+" · "+fel:text;
+    el.title=(d.av?"Senaste körning: "+d.av+". ":"")+(d.pausSkal?"Paus: "+d.pausSkal+". ":"")+"Raden bygger på körningarnas inkorgskontroll och uppdateras var femte minut.";
+  }catch{el.hidden=true;}}
+setTimeout(passPulsLas,4000);setInterval(passPulsLas,300000);
 function renderDetail(){
   const detail=$("#detail");
   const prevMainScroll=detail.scrollTop;   // läses innan scrollytan nollställs
