@@ -1,5 +1,6 @@
 <!doctype html><html lang="sv"><head><meta charset=utf8><meta name="robots" content="noindex,nofollow"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.shortlist{margin:16px 0;padding:16px;border:1px solid var(--line,#ddd);border-radius:12px}.shortlist h2,.process-heading{font-size:18px}.shortlist p{font-size:14px;margin:8px 0}.shortlist-rows{display:flex;flex-wrap:wrap;gap:8px}.shortlist-rows button{white-space:normal;text-align:left;max-width:100%}.process-heading{margin:16px 0 8px}
 .sa{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;line-height:1;margin-left:6px;vertical-align:middle;flex:none;border:1.5px solid currentColor}.sa-T{color:#98e5c9}.sa-F{color:#6ea8dc}.sa-B{color:#9aa7b2}
+.cvbox .cvnamn{font-weight:600}.cvbox .cvknappar{display:inline-flex;gap:8px;flex-wrap:wrap}
 </style><style>
 .agd{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(13rem,1fr);gap:clamp(1rem,3vw,2.5rem);margin-bottom:1.5rem}
 .agd>*,.agd-entry>*{min-width:0}
@@ -1078,16 +1079,43 @@ function senastBadge(id){const s=senastMap&&senastMap[id];if(!s||!s.vem)return "
   return '<span class="sa sa-'+s.vem+'" title="'+n+' agerade senast'+(d?", "+d:"")+'">'+s.vem+'</span>';}
 async function senastLas(){try{const RT=window.ATS_RUNTIME;if(!RT||!RT.rpc)return;const r=await RT.rpc("uppdrag_senast",{});if(r&&!r.error&&r.data&&typeof r.data==="object"){senastMap=r.data;render();}}catch{}}
 setTimeout(senastLas,5000);setInterval(senastLas,300000);
+// CV-rutan: originalfilen visas i kortet och går att ladda ner, som i Talent Software (Filip 11 dec 2026).
+const cvOppet={};
+function cvFilFor(c){
+  const up=cvs.get(c.id);
+  const egna=[...cvs.values()].filter(x=>x&&(x.candId||x.id)===c.id&&typeof (x.fil||x.assetId)==="string"&&(x.fil||x.assetId)).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
+  const x=(up&&(up.assetId||up.fil)?up:null)||egna[0];
+  if(x)return{path:x.assetId||x.fil,namn:x.filnamn||String(x.assetId||x.fil).split("/").pop(),at:x.at,av:x.avNamn||"",synkad:x.synkad};
+  if(c.cvOriginalId)return{path:c.cvOriginalId,namn:c.cvOriginalName||"CV.pdf",at:"",av:""};
+  return null;
+}
+async function cvAdress(path){const a=await window.claude.use("assets");return a.url(path);}
+document.addEventListener("click",async e=>{
+  const b=e.target&&e.target.closest&&e.target.closest("[data-cv-visa],[data-cv-ner],[data-cv-stang]");
+  if(!b)return;
+  e.preventDefault();
+  const id=b.dataset.cvCand;
+  if(b.dataset.cvStang!==undefined){delete cvOppet[id];renderDetail();return;}
+  const path=b.dataset.cvVisa||b.dataset.cvNer;
+  try{
+    const url=await cvAdress(path);
+    if(b.dataset.cvNer){const a=document.createElement("a");a.href=url+(url.includes("?")?"&":"?")+"download="+encodeURIComponent(b.dataset.cvNamn||"CV.pdf");a.rel="noopener";document.body.appendChild(a);a.click();a.remove();}
+    else{cvOppet[id]=url;renderDetail();}
+  }catch(err){toast("Filen kunde inte öppnas ("+((err&&(err.code||err.message))||"fel")+").");}
+});
 function cvHTML(c){
   const up=cvs.get(c.id);
-  const links=[c.cv&&/^https?:\/\//i.test(c.cv)?`<a href="${esc(c.cv)}" target="_blank" rel="noopener">CV ↗</a>`:"",c.cvOriginalId?`<a href="/_blob/${esc(c.cvOriginalId)}" target="_blank" rel="noopener">${esc(c.cvOriginalName||"CV i original")} ↗</a>`:"",up&&up.url?`<a href="${esc(up.url)}" target="_blank" rel="noopener">${esc(up.filnamn||"Uppladdat CV")} ↗</a><span class="cnote">uppladdat ${fmt(up.at)}${up.avNamn?" av "+esc(up.avNamn):""}${up.synkad===false?", synkas till huvudregistret":""}</span>`:""].filter(Boolean).join(" ");
-  const btn=assets&&canWrite?`<label class="btn light small"><input type="file" accept=".pdf,.doc,.docx,application/pdf" data-cv="${esc(c.id)}">${up||c.cv?"Byt CV":"Ladda upp CV"}</label>`:(canWrite?`<span class="cnote">CV-uppladdning är inte tillgänglig i den här inloggningen.</span>`:"");
-  // CV inläst som text (schemaläggaren, Filip): visas utfällbart, det finns ingen fil att öppna (Filip 11 dec 2026).
+  const fil=cvFilFor(c);
+  const yttre=!fil&&c.cv&&/^https?:\/\//i.test(c.cv)?`<a class="btn light small" href="${esc(c.cv)}" target="_blank" rel="noopener">Öppna CV ↗</a>`:"";
+  const arPdf=fil&&/\.pdf$/i.test(fil.namn||fil.path);
+  const filHTML=fil?`<strong class="cvnamn">${esc(fil.namn)}</strong>${fil.at?`<span class="cnote">${fil.av?"uppladdat":"inläst"} ${fmt(fil.at)}${fil.av?" av "+esc(fil.av):""}${fil.synkad===false?", synkas till huvudregistret":""}</span>`:""}<span class="cvknappar">${arPdf?(cvOppet[c.id]?`<button type="button" class="btn light small" data-cv-stang data-cv-cand="${esc(c.id)}">Dölj CV</button>`:`<button type="button" class="btn small" data-cv-visa="${esc(fil.path)}" data-cv-cand="${esc(c.id)}">Visa CV</button>`):""}<button type="button" class="btn light small" data-cv-ner="${esc(fil.path)}" data-cv-namn="${esc(fil.namn)}" data-cv-cand="${esc(c.id)}">Ladda ner CV</button></span>`:"";
+  const vyHTML=fil&&cvOppet[c.id]?`<iframe class="cvvy" title="CV ${esc(c.name||"")}" src="${esc(cvOppet[c.id])}" style="flex-basis:100%;width:100%;height:78vh;border:1px solid var(--line-strong);border-radius:var(--r);background:#fff"></iframe>`:"";
+  const btn=assets&&canWrite?`<label class="btn light small"><input type="file" accept=".pdf,.doc,.docx,application/pdf" data-cv="${esc(c.id)}">${fil||up?"Byt CV":"Ladda upp CV"}</label>`:(canWrite?`<span class="cnote">CV-uppladdning är inte tillgänglig i den här inloggningen.</span>`:"");
+  // CV inläst som text (schemaläggaren, Filip): visas utfällbart när ingen fil finns att öppna.
   const txt=[...cvs.values()].filter(x=>x&&(x.candId||x.id)===c.id&&typeof x.text==="string"&&x.text.trim()).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0];
-  const filer=[...cvs.values()].filter(x=>x&&(x.candId||x.id)===c.id&&typeof (x.fil||x.assetId)==="string"&&(x.fil||x.assetId)&&!x.url).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||""))).slice(0,3);
-  const filHTML=filer.map(x=>`<a href="/_blob/${esc(x.fil||x.assetId)}" target="_blank" rel="noopener">${esc(x.filnamn||"CV i original")} ↗</a><span class="cnote">original, inläst ${fmt(x.at)}</span>`).join(" ");
   const txtHTML=txt?`<details class="cvtext" style="flex-basis:100%"><summary style="cursor:pointer;font-weight:600">Visa CV-text${txt.at?" (inläst "+fmt(txt.at)+")":""}</summary><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0;max-height:60vh;overflow:auto">${esc(txt.text)}</pre><p style="margin:8px 0 0"><a class="btn light small" download="${esc("CV "+(c.name||"kandidat")+".txt")}" href="data:text/plain;charset=utf-8,%EF%BB%BF${encodeURIComponent(txt.text)}">Ladda ner CV-texten</a></p></details>`:"";
-  return`<div class="cvbox"><span class="fl">CV</span>${filHTML}${links||(txt||filHTML?"":`<span class="cnote">${typeof c.cv==="string"&&c.cv.trim()?t(c.cv):"CV-status är okänd."}</span>`)}${btn}${txtHTML}</div>`;
+  const status=!fil&&!yttre?`<span class="cnote">${typeof c.cv==="string"&&c.cv.trim()&&!/^https?:/i.test(c.cv)?t(c.cv):txt?"Bara text finns, originalfilen är inte hämtad.":"Inget CV i ATS än."}</span>`:"";
+  return`<div class="cvbox"><span class="fl">CV</span>${filHTML}${yttre}${status}${btn}${vyHTML}${txtHTML}</div>`;
 }
 function egenCardHTML(m,idx,n){
   const e=m.egen;const r=roles.get(m.roleId)||{};
